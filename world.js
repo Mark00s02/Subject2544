@@ -1,0 +1,232 @@
+// Turns the map into a building you can look at.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as M from './map.js';
+import { SIZE } from './sizes.js';
+import { lightAt, lit } from './light.js';
+import * as art from './art.js';
+
+const V = THREE.Vector3;
+const texLoader = new THREE.TextureLoader();
+const texCache = {};
+function tex(name, kind) {
+  const k = `${name}_${kind}`;
+  if (!texCache[k]) { const t = texCache[k] = texLoader.load(`assets/tex/${k}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (kind === 'd') t.colorSpace = THREE.SRGBColorSpace; }
+  return texCache[k];
+}
+const surf = {};
+const surface = (name) => surf[name] ||= lit(new THREE.MeshStandardMaterial({ map: tex(name, 'd'), normalMap: tex(name, 'n'), roughnessMap: tex(name, 'r'), metalness: 0, vertexColors: true }));
+
+// Collects quads, each cut into small pieces so stored light has somewhere to live
+class Quads {
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.b = []; this.i = []; }
+  // o + a*s + b*t, s,t in 0..1
+  add(o, a, b, n, nu, nv, uv, color) {
+    const base = this.p.length / 3;
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const s = i / nu, t = Array.isArray(uv.rows) ? uv.rows[j] : j / nv;
+      const x = o.x + a.x * s + b.x * t, y = o.y + a.y * s + b.y * t, z = o.z + a.z * s + b.z * t;
+      this.p.push(x, y, z); this.n.push(n.x, n.y, n.z); this.u.push(...uv.at(x, y, z)); this.c.push(...color(x, y, z)); this.b.push(...lightAt(x, y, z, n.x, n.y, n.z));
+      if (i < nu && j < nv) { const q = base + j * (nu + 1) + i; this.i.push(q, q + 1, q + nu + 2, q, q + nu + 2, q + nu + 1); }
+    }
+  }
+  mesh(mat) {
+    const g = new THREE.BufferGeometry();
+    for (const [k, a, s] of [['position', this.p, 3], ['normal', this.n, 3], ['uv', this.u, 2], ['color', this.c, 3], ['bake', this.b, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s));
+    g.setIndex(this.i);
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  }
+}
+
+function rooms(scene) {
+  const sets = {};
+  const get = (room, part) => (sets[room] ||= { floor: new Quads(), wall: new Quads(), ceil: new Quads() })[part];
+  const col = (hex) => new THREE.Color(hex);
+  const look = Object.fromEntries(Object.entries(M.ROOMS).map(([k, r]) => [k, { dado: col(r.dado), top: col(r.top) }]));
+  const isOpen = (x, z) => !!M.cell(Math.floor(x), Math.floor(z));
+  // floors go dark along the walls
+  const floorTone = (x, y, z) => { let k = 1; for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) if (!isOpen(x + dx, z + dz)) k -= 0.13; k = Math.max(0.42, k); return [k, k, k]; };
+  const flat = { at: (x, y, z) => [x / 2, -z / 2] };
+  for (let z = 0; z < M.H; z++) for (let x = 0; x < M.W; x++) {
+    const c = M.cell(x, z); if (!c) continue;
+    get(c.room, 'floor').add(new V(x, 0, z + 1), new V(1, 0, 0), new V(0, 0, -1), new V(0, 1, 0), 2, 2, flat, floorTone);
+    get(c.room, 'ceil').add(new V(x, c.high, z), new V(1, 0, 0), new V(0, 0, 1), new V(0, -1, 0), 2, 2, flat, (a, b, d) => floorTone(a, b, d).map((k) => k * 0.8));
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const o = M.cell(x + dx, z + dz), from = o ? o.high : 0;
+      if (o && o.high >= c.high) continue;
+      if (M.roomAt(x, z) === 'bay' && z + dz < M.EXIT.z && dz === -1 && Math.abs(x + 0.5 - M.EXIT.x) < M.EXIT.w / 2) { // shutter goes here
+        wallPiece(c, x, z, dx, dz, 3, c.high); continue;
+      }
+      wallPiece(c, x, z, dx, dz, from, c.high);
+    }
+  }
+  function wallPiece(c, x, z, dx, dz, y0, y1) {
+    const n = new V(-dx, 0, -dz), a = new V(-n.z, 0, n.x).multiplyScalar(-1); // left to right as seen from inside
+    const cx = x + 0.5 + dx * 0.5, cz = z + 0.5 + dz * 0.5, o = new V(cx - a.x / 2, y0, cz - a.z / 2);
+    const L = look[c.room], levels = [0, 0.12, 0.5, 1.099, 1.101, 1.7, 2.3, c.high - 0.25, c.high].filter((y) => y > y0 && y < y1);
+    const rows = [y0, ...levels, y1].map((y) => (y - y0) / (y1 - y0));
+    get(c.room, 'wall').add(o, a, new V(0, y1 - y0, 0), n, 2, rows.length - 1, { rows, at: (px, y, pz) => [(dx ? pz : px) / 2.4, y / 2.4] },
+      (px, y) => { const k = (y < 0.06 ? 0.45 : y < 0.3 ? 0.75 : 1) * (y > c.high - 0.05 ? 0.62 : 1), q = y < 1.1 ? L.dado : L.top; return [q.r * k, q.g * k, q.b * k]; });
+  }
+  for (const [id, s] of Object.entries(sets)) {
+    const r = M.ROOMS[id];
+    for (const m of [s.floor.mesh(surface(r.floor)), s.wall.mesh(surface(r.wall)), s.ceil.mesh(surface('concrete_floor_worn_001'))]) { m.userData.room = id; scene.add(m); }
+  }
+}
+
+// ---------- furniture ----------
+export async function loadProps() {
+  const loader = new GLTFLoader(), out = {};
+  const ids = [...new Set([...M.PROPS, ...M.FAKES].map((p) => p.id).concat('security_camera_01', 'wall_clock', 'fire_alarm', 'hanging_picture_frame_01', 'vintage_flashlight', 'industrial_wall_lamp'))];
+  await Promise.all(ids.map(async (id) => {
+    const g = await loader.loadAsync(`assets/props/${id}.glb`); g.scene.updateMatrixWorld(true);
+    const parts = []; g.scene.traverse((m) => { if (m.isMesh) parts.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material }); });
+    for (const p of parts) { p.geo.morphAttributes = {}; if (p.mat.map) p.mat.map.anisotropy = 4; } // some models carry shape keys nobody uses
+    out[id] = parts;
+  }));
+  return out;
+}
+const place = (q) => new THREE.Matrix4().compose(new V(q.x, q.y || 0, q.z), new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), (q.turn || 0) * Math.PI / 180), new V(1, 1, 1).multiplyScalar(q.s || 1));
+
+function furniture(scene, props) {
+  const extra = [
+    { id: 'wall_clock', x: 23, z: 29.05, y: 2.75, s: 1.2 }, { id: 'wall_clock', x: 7.5, z: 31.95, y: 2.5, turn: 180, s: 1.2 }, { id: 'fire_alarm', x: 12.98, z: 21.4, y: 1.5, turn: 90 }, { id: 'fire_alarm', x: 32.97, z: 17.8, y: 1.5, turn: -90 },
+    ...M.CAMS.map((c) => ({ id: 'security_camera_01', x: c.x, z: c.z, y: c.y - 0.1, turn: Math.atan2(c.to[0] - c.x, c.to[2] - c.z) * 180 / Math.PI })),
+  ];
+  const sets = {};
+  for (const q of [...M.PROPS, ...extra]) (sets[`${q.id}|${M.roomAt(q.x, q.z)}`] ||= []).push(q);
+  const own = {};
+  for (const [k, list] of Object.entries(sets)) {
+    const [id, room] = k.split('|');
+    for (const [i, part] of props[id].entries()) {
+      const mat = own[`${id}${i}`] ||= lit(part.mat.clone());
+      const geo = part.geo.clone();
+      geo.setAttribute('bake', new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap((q) => lightAt(q.x, (q.y || 0) + 0.5, q.z))), 3));
+      const m = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach((q, j) => m.setMatrixAt(j, place(q)));
+      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.userData.room = room; scene.add(m);
+    }
+  }
+  scene.add(blobs(M.PROPS.filter((q) => (q.y || 0) < 0.2 && SIZE[q.id][4] * q.s > 0.2)));
+}
+// Soft dark patches where things meet the floor
+const blobMat = () => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+  q.addColorStop(0, 'rgba(0,0,0,.8)'); q.addColorStop(0.55, 'rgba(0,0,0,.45)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+};
+export function blobs(list) {
+  const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m = new THREE.InstancedMesh(g, blobMat(), list.length);
+  list.forEach((q, i) => {
+    const s = SIZE[q.id], k = q.s || 1, a = new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), (q.turn || 0) * Math.PI / 180);
+    const mid = new V((s[0] + s[3]) / 2 * k, 0, (s[2] + s[5]) / 2 * k).applyQuaternion(a);
+    m.setMatrixAt(i, new THREE.Matrix4().compose(new V(q.x + mid.x, 0.006 + i % 7 * 0.0006, q.z + mid.z), a, new V((s[3] - s[0]) * k * 1.45 + 0.1, 1, (s[5] - s[2]) * k * 1.45 + 0.1)));
+  });
+  m.computeBoundingSphere(); m.renderOrder = 1; return m;
+}
+
+// ---------- fittings ----------
+export async function build(scene, props) {
+  await Promise.all(['Chango', 'Barlow', 'Reenie'].map((f) => document.fonts.load(`20px ${f}`)));
+  rooms(scene); furniture(scene, props);
+  const W = {}, box = (w, h, d, x, y, z, mat, turn = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const own = (x, y, z) => ({ value: new V(...lightAt(x, y, z)) });
+  const std = (o, x, y, z) => lit(new THREE.MeshStandardMaterial(o), own(x, y, z));
+
+  // lamps
+  W.glow = { e: new THREE.MeshBasicMaterial(), m: new THREE.MeshBasicMaterial(), f: new THREE.MeshBasicMaterial() };
+  const metal = new THREE.MeshStandardMaterial({ color: '#4c4f4a', roughness: 0.6, metalness: 0.4 });
+  for (const kind of ['m', 'f', 'e']) {
+    const list = M.LAMPS.filter((l) => l.kind === kind), e = kind === 'e';
+    const glow = new THREE.InstancedMesh(e ? new THREE.CapsuleGeometry(0.05, 0.12, 4, 10).rotateZ(Math.PI / 2) : new THREE.CylinderGeometry(0.022, 0.022, 1.3, 8).rotateZ(Math.PI / 2), W.glow[kind], list.length * (e ? 1 : 2));
+    const shell = new THREE.InstancedMesh(e ? new THREE.BoxGeometry(0.3, 0.05, 0.12) : new THREE.BoxGeometry(1.42, 0.05, 0.24), metal, list.length), m = new THREE.Matrix4();
+    list.forEach((l, i) => {
+      if (e) glow.setMatrixAt(i, m.makeTranslation(l.x, l.y, l.z)); else { glow.setMatrixAt(i * 2, m.makeTranslation(l.x, l.y + 0.02, l.z - 0.06)); glow.setMatrixAt(i * 2 + 1, m.makeTranslation(l.x, l.y + 0.02, l.z + 0.06)); }
+      shell.setMatrixAt(i, m.makeTranslation(l.x, l.y + 0.07, l.z));
+    });
+    scene.add(glow, shell);
+  }
+
+  // door frames, and a sign over each door
+  const wood = '#3b2c22';
+  const names = {};
+  for (const [x0, z0, x1, z1, room] of M.DOORS) {
+    const across = x1 - x0 + 1 === 2 && M.cell(x0 - 1, z0) === null, h = M.DOOR_HIGH; // `across`: you walk along z
+    const cx = (x0 + x1 + 1) / 2, cz = (z0 + z1 + 1) / 2, deep = across ? z1 - z0 + 1 : x1 - x0 + 1, mat = std({ color: wood, roughness: 0.55 }, cx, 1.4, cz);
+    for (const e of [-1, 1]) {
+      const off = e * (deep / 2);
+      for (const k of [-0.95, 0.95]) across ? box(0.1, h, 0.1, cx + k, h / 2, cz + off, mat) : box(0.1, h, 0.1, cx + off, h / 2, cz + k, mat);
+      across ? box(2, 0.1, 0.1, cx, h - 0.05, cz + off, mat) : box(0.1, 0.1, 2, cx + off, h - 0.05, cz, mat);
+      const bx = across ? cx : cx + e * (deep / 2 + 0.3), bz = across ? cz + e * (deep / 2 + 0.3) : cz;
+      const here = M.roomAt(bx, bz), leads = M.roomAt(across ? cx : cx - e * (deep / 2 + 0.3), across ? cz - e * (deep / 2 + 0.3) : cz);
+      if (leads && ['north', 'south', 'east', 'west', 'lobby', 'hall'].includes(here) && !['north', 'south', 'east', 'west'].includes(leads) && M.ROOMS[here].high > 2.7) {
+        const t = names[leads] ||= art.sign(M.ROOMS[leads].name);
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), std({ map: t, roughness: 0.7 }, bx, 2.5, bz));
+        s.position.set(across ? cx : cx + e * (deep / 2 + 0.06), h + 0.14, across ? cz + e * (deep / 2 + 0.06) : cz); s.rotation.y = across ? (e > 0 ? 0 : Math.PI) : e * Math.PI / 2; scene.add(s);
+      }
+    }
+  }
+
+  // front doors, chained
+  const fd = std({ map: tex('wood_floor_worn', 'd'), color: '#7c4a3a', roughness: 0.6 }, 23, 1.4, 35.5);
+  for (const k of [-0.76, 0.76]) { box(1.5, 2.5, 0.08, 23 + k, 1.25, 35.96, fd); box(0.05, 0.5, 0.06, 23 + k * 0.12 * 1.6, 1.15, 35.88, metal); }
+  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), metal); chain.scale.y = 0.6; chain.position.set(23, 1.1, 35.86); scene.add(chain);
+
+  // roller shutter: a ridged sheet
+  const sg = new THREE.PlaneGeometry(M.EXIT.w, 3, 1, 90), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setZ(i, Math.abs(Math.sin((sp.getY(i) + 1.5) * 21)) * 0.045); sg.computeVertexNormals();
+  W.shutter = new THREE.Mesh(sg, std({ map: tex('rusty_metal_sheet', 'd'), roughness: 0.55, metalness: 0.3 }, 41.5, 1.5, 2.6)); W.shutter.position.set(M.EXIT.x, 1.5, M.EXIT.z + 0.02); W.shutter.castShadow = true; scene.add(W.shutter);
+  const night = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshBasicMaterial({ color: '#8fa6b8' })); night.position.set(41.5, 1.6, -0.3); scene.add(night);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(M.EXIT.w, 2.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); yard.position.set(M.EXIT.x, 0.001, 0.85); scene.add(yard);
+  for (const k of [-1.55, 1.55]) box(0.14, 3.1, 0.14, M.EXIT.x + k, 1.55, M.EXIT.z + 0.06, metal);
+  box(3.3, 0.4, 0.4, M.EXIT.x, 3.2, M.EXIT.z + 0.2, metal);
+
+  // intercom
+  const ic = std({ color: '#8d8a78', roughness: 0.5, metalness: 0.2 }, 39.3, 1.4, 5.9); box(0.08, 0.42, 0.28, M.INTERCOM.x + 0.03, M.INTERCOM.y, M.INTERCOM.z, ic);
+  for (let i = 0; i < 6; i++) box(0.01, 0.012, 0.18, M.INTERCOM.x + 0.075, M.INTERCOM.y + 0.14 - i * 0.03, M.INTERCOM.z, metal);
+  W.led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: '#30100c' })); W.led.position.set(M.INTERCOM.x + 0.08, M.INTERCOM.y - 0.12, M.INTERCOM.z); scene.add(W.led);
+
+  // the pen
+  const gm = new THREE.MeshStandardMaterial({ color: '#24312e', transparent: true, opacity: 0.2, roughness: 0.12, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+  const G = M.GLASS, pane = (w, x, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.7), gm); m.position.set(x, 1.5, z); m.rotation.y = turn; m.renderOrder = 3; scene.add(m); return m; };
+  pane(G.z1 - G.z0, G.x, (G.z0 + G.z1) / 2, Math.PI / 2); W.pen = [pane(G.x - 26, (G.x + 26) / 2, G.z1, 0)];
+  const bar = std({ color: '#5c625d', roughness: 0.45, metalness: 0.5 }, 31, 1.5, 6);
+  for (const z of [G.z0 + 0.04, (G.z0 + G.z1) / 2, G.z1]) box(0.09, 3.2, 0.09, G.x, 1.6, z, bar);
+  box(0.09, 0.16, G.z1 - G.z0, G.x, 0.08, (G.z0 + G.z1) / 2, bar); box(G.x - 26, 0.09, 0.09, (G.x + 26) / 2, 2.9, G.z1, bar); for (const x of [26.05, 28.75]) W.pen.push(box(0.07, 2.9, 0.07, x, 1.45, G.z1, bar));
+
+  // pictures. x, z, turn, which, width
+  const P = art.posters(), ratio = [724 / 512, 724 / 512, 512 / 724, 512 / 724];
+  for (const [x, z, turn, i, w, y = 1.75] of [[17.04, 33.6, 90, 0, 0.85], [20.2, 29.04, 0, 3, 1.1], [28.96, 32.4, -90, 1, 0.85], [15.04 - 0.02, 21.6, -90 + 180 - 180, 2, 0.95], [13.04, 14.4, 90, 0, 0.7], [30.96 + 0.08, 24.2, 90, 1, 0.75], [32.96, 13.6, -90, 2, 0.95], [2.04, 24.2, 90, 2, 1], [11.96, 23.6, -90, 0, 0.75], [34.04, 29.4, 90, 1, 0.8], [43.96, 28.4, -90, 0, 0.85], [24.6, 27.96, 180, 2, 1], [20, 26.04, 0, 1, 0.75], [38, 11.96, 180, 3, 1.1], [15.6, 10.04, 0, 0, 0.75], [31.04, 35.4, 90, 3, 0.8, 1.6]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * ratio[i]), std({ map: P[i], roughness: 0.75 }, x + Math.sin(turn * Math.PI / 180) * 0.2, y, z + Math.cos(turn * Math.PI / 180) * 0.2));
+    m.position.set(x, y, z); m.rotation.set(0, turn * Math.PI / 180, (x * 7 + z * 3) % 1 * 0.05 - 0.025, 'YXZ'); m.receiveShadow = true; scene.add(m);
+  }
+  const mural = (x, y, z, turn, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 3), std({ map: art.mural(), transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }, x + Math.sin(turn) * 0.3, y, z + Math.cos(turn) * 0.3)); m.position.set(x, y, z); m.rotation.y = turn; scene.add(m); };
+  mural(26.8, 2.7, 14.02, 0, 5.4); mural(41.4 - 3.4, 2.1, 31.98, Math.PI, 4.2);
+
+  const ch = art.chalk();
+  for (const q of M.PROPS.filter((p) => p.id === 'standing_chalkboard_01')) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.95), std({ map: ch, transparent: true, roughness: 1 }, q.x, 1, q.z)); const a = q.turn * Math.PI / 180; m.position.set(q.x + Math.sin(a) * 0.2, 0.92, q.z + Math.cos(a) * 0.2); m.rotation.set(-0.22, a, 0, 'YXZ'); scene.add(m); }
+
+  // notes and tapes
+  const nt = art.note();
+  W.notes = M.NOTES.map((n) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.3).rotateX(-Math.PI / 2), std({ map: nt, roughness: 0.9 }, n.x, n.y + 0.3, n.z)); m.position.set(n.x, n.y + 0.012, n.z); m.rotation.y = n.turn * Math.PI / 180; scene.add(m); return m; });
+  W.tapeMat = new THREE.MeshBasicMaterial({ color: '#ff5a2a' });
+  W.makeTape = (t) => {
+    const g = new THREE.Group(); for (const p of props.portable_cassette_player) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), own(t.x, t.y + 0.3, t.z))); m.castShadow = true; g.add(m); }
+    const l = new THREE.Mesh(new THREE.SphereGeometry(0.008, 8, 6), W.tapeMat); l.position.set(0.06, 0.05, 0.03); g.add(l);
+    g.scale.setScalar(1.5); g.position.set(t.x, t.y + 0.05, t.z); g.rotation.set(-Math.PI / 2 + 0.15, 0, t.x * 5 % 1.2 - 0.6, 'YXZ'); scene.add(g); return g;
+  };
+  // everything else fixed belongs to the room it is in
+  const by = {}; for (const m of scene.children) { if (!m.isMesh) continue; const r = m.userData.room || (m.isInstancedMesh ? null : M.roomAt(m.position.x, m.position.z)); if (r) (by[r] ||= []).push(m); }
+  for (const p of W.pen) by.lab.splice(by.lab.indexOf(p), 1);
+  // draw only the rooms you can see into: look around in a full circle
+  W.seen = new Set(Object.keys(M.ROOMS));
+  W.cull = (x, z) => {
+    const seen = new Set([M.roomAt(x, z)]);
+    for (let i = 0; i < 540; i++) { const a = i / 540 * Math.PI * 2, dx = Math.sin(a) * 0.3, dz = Math.cos(a) * 0.3; let px = x, pz = z; for (let k = 0; k < 130; k++) { px += dx; pz += dz; const r = M.roomAt(px, pz); if (!r) break; seen.add(r); } }
+    for (const [r, list] of Object.entries(by)) { const on = seen.has(r); if (on !== W.seen.has(r)) for (const m of list) m.visible = on; }
+    W.seen = seen;
+  };
+  // the piece of furniture that is not furniture
+  W.fakeBake = { value: new V() }; W.fakes = {};
+  for (const f of M.FAKES) if (!W.fakes[f.id]) { const g = new THREE.Group(); for (const p of props[f.id]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), W.fakeBake)); m.castShadow = m.receiveShadow = true; g.add(m); } g.visible = false; scene.add(g); W.fakes[f.id] = g; }
+  return W;
+}
