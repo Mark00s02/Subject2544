@@ -9,82 +9,64 @@ const V = THREE.Vector3, SHELLS = 8;
 
 // Plush: the same skin drawn several times, each a little further out, keeping only the hairs that reach that far.
 const noise = { value: (() => { const n = 32, d = new Uint8Array(n ** 3).map(() => Math.random() * 256), t = new THREE.Data3DTexture(d, n, n, n); t.format = THREE.RedFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.needsUpdate = true; return t; })() };
-const open = { value: 0 };   // how far the mouth is open
-// The mouth: a crescent between two curves on the front of the head. Same sums as mouthTop/mouthLow below.
-const MOUTH = 'uniform float uOpen; float mouth(vec3 p) { float t = -.105 + 1.15 * p.x * p.x, l = t - (.062 + .2 * uOpen) * (1. - pow(p.x / .345, 2.)); return p.z < .05 || abs(p.x) > .345 ? 0. : smoothstep(0., .022, t - p.y) * smoothstep(0., .022, p.y - l); }';
-const mouthTop = (x) => -0.105 + 1.15 * x * x, mouthLow = (x) => mouthTop(x) - (0.062 + 0.2 * open.value) * (1 - (x / 0.345) ** 2);
+const open = { value: 0 };   // how far the jaw is swung, in radians
+const JAW = [0, -0.17325, -0.077], swing = (v) => -0.2 + v * 0.62;   // the hinge, and jaw 0..1 to an angle
+const fur = { value: null };   // a photo of real tiger fur, set when loading
 
-function plush(own, { density, length, body, skull = false }) {
+// `head`: the face model carries what each point is in its colours: r inside the mouth, g nose, b moves with the jaw
+function plush(own, { density, length, head = false }) {
   return Array.from({ length: SHELLS }, (_, i) => {
     const h = i / (SHELLS - 1);
     const extra = (s) => {
-      Object.assign(s.uniforms, { uOpen: open, uN: noise, uH: { value: h }, uLen: { value: length }, uDen: { value: density } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uH, uLen; varying vec3 vP; varying vec3 vN0; ${skull ? MOUTH : ''}`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position; vN0 = normal; transformed += normal * uLen * uH;' + (skull ? ' transformed -= vec3(0., -.02, .17) * mouth(position);' : ''));
+      Object.assign(s.uniforms, { uOpen: open, uFur: fur, uN: noise, uH: { value: h }, uLen: { value: length }, uDen: { value: density } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform float uH, uLen, uOpen; varying vec3 vP; varying vec3 vN0; ${head ? 'attribute vec4 color; varying vec3 vPart;' : ''}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvP = position; vN0 = normal; transformed += normal * uLen * uH;${head ? `
+          vPart = color.rgb; { float a = uOpen * color.b, c = cos(a), n = sin(a); vec3 j = vec3(${JAW}), q = transformed - j; transformed = j + vec3(q.x, c * q.y - n * q.z, n * q.y + c * q.z); }` : ''}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-        uniform float uH, uDen; varying vec3 vP; varying vec3 vN0; ${skull ? MOUTH : ''}
+        uniform float uH, uDen; uniform sampler2D uFur; varying vec3 vP; varying vec3 vN0; ${head ? 'varying vec3 vPart;' : ''}
         precision highp sampler3D; uniform sampler3D uN; float n3(vec3 p) { return texture(uN, p / 32.).r; }`)
         .replace('#include <map_fragment>', `
           vec3 q = vP * uDen; float clump = n3(vP * uDen * .16);
           float strand = n3(q) * .65 + n3(q * 2.1) * .35;
-          ${skull ? 'float gap = mouth(vP); if (uH > 0. && gap > .02) discard;' : ''}
+          ${head ? 'float bare = max(smoothstep(.25, .6, vPart.r), smoothstep(.45, .7, vPart.g)); bare = max(bare, 1. - smoothstep(.066, .1, length(vec3(abs(vP.x) - .166, vP.y - .174, vP.z - .16)))); if (uH > 0. && bare > .1 + uH * .5) discard;' : ''}
           if (uH > 0. && strand < .22 + uH * .55 - clump * .12) discard;
-          ${body ? 'float along = -vP.z * .62; float front = smoothstep(.15, .75, vN0.y) * smoothstep(5.3, 4.2, -vP.z) * smoothstep(1.9, 2.7, -vP.z) * (1. - smoothstep(.55, .95, abs(vP.x + 1.22)));'
-    : 'float along = vP.y * 4. + abs(vP.x) * 2.; float front = smoothstep(-.02, -.16, vP.y) * smoothstep(.05, .2, vP.z);'}
-          float stripe = smoothstep(.1, .5, sin(along * 6.3 + n3(vP * ${body ? '1.3' : '6.'}) * 3.4)) * (1. - front);
-          vec3 fur = mix(vec3(.34, .135, .045), vec3(.075, .032, .016), stripe * .9); fur = mix(fur, vec3(.40, .32, .21), front);
-          float dirt = n3(vP * ${body ? '.9' : '3.6'} + 4.); fur *= mix(.28, 1.1, smoothstep(.25, .7, dirt));
-          diffuseColor.rgb = fur * (.35 + .75 * uH) * (.8 + .4 * strand);
-          ${skull ? `float sock = min(length((vP - vec3(-.165, .12, .33)) * vec3(1., .85, .6)), length((vP - vec3(.175, .085, .33)) * vec3(1., .85, .6)));
-          diffuseColor.rgb *= smoothstep(.075, .19, sock); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.035, .004, .004), gap);` : ''}`);
+          // the photo has the spine running along its middle, so it is laid along the back and down the nose
+          ${head ? 'vec2 at = vec2((vP.y - vP.z * .8) * .95, .47 + vP.x * .8); float front = smoothstep(-.1, -.2, vP.y) * smoothstep(.12, .3, vP.z);'
+    : 'float side = vP.x + 1.22; vec2 at = vec2(vP.z * .28, .47 + side * .24 + vP.y * sign(side) * .1); float front = smoothstep(.15, .75, vN0.y) * smoothstep(5.3, 4.2, -vP.z) * smoothstep(1.9, 2.7, -vP.z) * (1. - smoothstep(.55, .95, abs(side)));'}
+          vec3 coat = texture2D(uFur, at).rgb; coat = mix(vec3(dot(coat, vec3(.4, .5, .1))), coat, .8) * .62;
+          coat = mix(coat, vec3(.40, .32, .21), front * .75);
+          float dirt = n3(vP * ${head ? '3.6' : '.9'} + 4.); coat *= mix(.28, 1.1, smoothstep(.25, .7, dirt));
+          diffuseColor.rgb = coat * (.35 + .75 * uH) * (.8 + .4 * strand);
+          ${head ? 'if (uH == 0.) diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.03, .011, .01), max(smoothstep(.45, .7, vPart.g), bare * step(vPart.r, .2))), vec3(.11, .014, .012) * (.6 + .5 * clump), smoothstep(.25, .6, vPart.r));' : ''}`);
     };
-    extra.key = `plush${body}${skull}`;
+    extra.key = `plush${head}`;
     return lit(new THREE.MeshLambertMaterial(), own, extra);
   });
 }
 
-function catHead(own) {
-  const g = new THREE.Group(), std = (o) => lit(new THREE.MeshStandardMaterial(o), own);
-  const face = plush(own, { density: 170, length: 0.026, body: false, skull: true }), fur = plush(own, { density: 170, length: 0.026, body: false });
-  const furry = (geo, at, mats) => mats.forEach((m, i) => { const o = new THREE.Mesh(geo, m); o.position.copy(at); o.castShadow = i === 0; o.userData.layer = i; g.add(o); });
-  const R = [0.448, 0.392, 0.4], skull = new THREE.SphereGeometry(1, 56, 42); skull.rotateX(Math.PI / 2); skull.scale(...R); // pole to the front: more detail in the face
-  { const p = skull.attributes.position, v = new V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); for (const x of [-0.165, 0.175]) { const d = Math.hypot(v.x - x, (v.y - 0.1) * 0.85); if (v.z > 0) v.z -= 0.055 * Math.exp(-((d / 0.085) ** 2)); } if (v.z > 0) v.z += 0.05 * Math.exp(-((v.x / 0.14) ** 2) - (((v.y + 0.02) / 0.09) ** 2)); p.setXYZ(i, v.x, v.y, v.z); } skull.computeVertexNormals(); }
-  furry(skull, new V(), face);
-  for (const k of [-1, 1]) { const e = new THREE.ConeGeometry(0.14, k > 0 ? 0.34 : 0.27, 24, 8); e.scale(1, 1, 0.4); e.rotateZ(-k * (k > 0 ? 0.3 : 0.62)); furry(e, new V(k * 0.29, k > 0 ? 0.4 : 0.36, -0.04), fur); }
-  const front = (x, y) => R[2] * Math.sqrt(Math.max(0, 1 - (x / R[0]) ** 2 - (y / R[1]) ** 2));
-  // long, uneven teeth, more of them than a cat should have
-  const ivory = [std({ color: '#b7a67c', roughness: 0.35 }), std({ color: '#8f7a4e', roughness: 0.4 })], teeth = [];
-  for (let i = 0; i < 19; i++) for (const up of [true, false]) {
-    const x = (i / 18 - 0.5) * 0.6 + (up ? 0 : 0.012), big = 1 - (x / 0.36) ** 2, l = (0.05 + (i * 7 + up * 3) % 5 * 0.009) * (0.45 + big * 0.75);
-    const c = new THREE.ConeGeometry(0.0135, l, 7); c.translate(0, -l * 0.42, 0); if (!up) c.rotateX(Math.PI);
-    const t = new THREE.Mesh(c, ivory[(i * 5 + up) % 3 ? 0 : 1]); t.rotation.set(up ? 0.12 : -0.12, x * 1.6, (i % 3 - 1) * 0.1); g.add(t); teeth.push({ t, x, up });
-  }
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), std({ color: '#1d0d0c', roughness: 0.22 })); nose.scale.set(1.35, 0.8, 0.7); nose.position.set(0, 0.0, 0.475); g.add(nose);
-  // glass eyes with pinprick pupils; one was sewn back on by somebody in a hurry
-  g.eyes = [];
-  const white = std({ color: '#cbbd94', roughness: 0.1 }), black = new THREE.MeshStandardMaterial({ color: '#020202', roughness: 0.05 }), shine = new THREE.MeshBasicMaterial({ color: '#fff0c8' });
-  for (const [x, y, r, pin] of [[-0.165, 0.115, 0.072, 0.17], [0.175, 0.083, 0.06, 0.24]]) {
-    const e = new THREE.Group(); e.position.set(x, y, front(x, y) - 0.035);
-    e.add(new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), white));
-    const p = new THREE.Mesh(new THREE.SphereGeometry(r * 1.03, 20, 8, 0, 6.3, 0, pin), black); p.rotation.x = Math.PI / 2; e.add(p);
-    const s = new THREE.Mesh(new THREE.SphereGeometry(0.0055, 8, 6), shine); s.position.set(r * 0.3, r * 0.4, r * 0.88); e.add(s);
-    g.add(e); g.eyes.push(e);
-  }
-  const thread = new THREE.MeshStandardMaterial({ color: '#0d0907', roughness: 1 });
-  for (let i = 0; i < 5; i++) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.065, 5), thread); w.position.set(0.12 + i * 0.028, 0.008 - Math.abs(i - 2) * -0.006, front(0.17, 0.01) + 0.03); w.rotation.z = (i % 2 ? 0.25 : -0.3); g.add(w); }
-  g.gape = (v) => { open.value = v; for (const { t, x, up } of teeth) { const y = up ? mouthTop(x) + 0.004 : mouthLow(x) - 0.004; t.position.set(x, y, front(x, y) - 0.012); } };
+// The head: a downloaded tiger, with the teeth of a downloaded human skull
+function catHead(own, model) {
+  const g = new THREE.Group(), jaw = new THREE.Group(), part = Object.fromEntries(model.children.map((m) => [m.name, m]));
+  const dress = (m, o) => { m.material = lit(new THREE.MeshStandardMaterial({ map: m.material.map, ...o }), own); m.castShadow = true; return m; };
+  plush(own, { density: 170, length: 0.022, head: true }).forEach((m, i) => { const o = new THREE.Mesh(part.face.geometry, m); o.castShadow = i === 0; o.userData.layer = i; g.add(o); });
+  g.eyes = [part.eye0, part.eye1].map((e) => { e.scale.setScalar(1.42); e.position.z += 0.012; return dress(e, { roughness: 0.08 }); });
+  jaw.position.set(...JAW); part.lower.position.set(...JAW).negate(); jaw.add(dress(part.lower, { color: '#d9c9a0', roughness: 0.3 }));
+  g.add(...g.eyes, dress(part.upper, { color: '#d9c9a0', roughness: 0.3 }), jaw);
+  g.collar = new THREE.Group(); g.collar.add(dress(part.collar, { color: '#a3261b', roughness: 0.55 }), dress(part.bell, { color: '#8a6a2c', roughness: 0.4, metalness: 0.5 }));
+  g.gape = (v) => { open.value = jaw.rotation.x = swing(v); };
   g.gape(0.1); g.mouth = 0.1;
   return g;
 }
 
 export async function loadCreatures(scene) {
-  const L = new GLTFLoader(), [cg, dg, og] = await Promise.all(['copycat', 'dummy', 'darsh'].map((n) => L.loadAsync(`assets/chars/${n}.glb`)));
+  const L = new GLTFLoader(), [cg, dg, og, hg] = await Promise.all(['copycat', 'dummy', 'darsh', 'head'].map((n) => L.loadAsync(`assets/chars/${n}.glb`)));
+  fur.value = await new THREE.TextureLoader().loadAsync('assets/tex/tiger_fur.webp'); fur.value.colorSpace = THREE.SRGBColorSpace; fur.value.wrapS = fur.value.wrapT = THREE.MirroredRepeatWrapping; fur.value.anisotropy = 4;
 
   // ---- 2544 ----
   const own = { value: new V() }, root = new THREE.Group(), body = cg.scene; root.add(body); scene.add(root);
   let skin; body.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
   skin.geometry.computeVertexNormals();
-  const mats = plush(own, { density: 68, length: 0.1, body: true });
+  const mats = plush(own, { density: 68, length: 0.1 });
   skin.material = mats[0]; skin.castShadow = true; skin.frustumCulled = false;
   for (const m of mats.slice(1)) { const s = new THREE.SkinnedMesh(skin.geometry, m); s.bind(skin.skeleton, skin.bindMatrix); s.frustumCulled = false; s.userData.layer = mats.indexOf(m); s.position.copy(skin.position); s.quaternion.copy(skin.quaternion); s.scale.copy(skin.scale); skin.parent.add(s); }
   body.scale.multiplyScalar(0.375);
@@ -98,11 +80,17 @@ export async function loadCreatures(scene) {
   const floor = new THREE.Box3(); skin.computeBoundingBox(); floor.copy(skin.boundingBox).applyMatrix4(skin.matrixWorld);
   body.position.y -= floor.min.y; const mid = floor.getCenter(new V()); body.position.x -= mid.x; body.position.z -= mid.z; root.updateMatrixWorld(true);
   const bone = skin.skeleton.bones.find((b) => /Head$/.test(b.name)), hp = bone.getWorldPosition(new V());
-  const head = catHead(own); head.position.copy(hp).add(new V(0, 0.16, 0.16)); head.scale.setScalar(1.12); scene.add(head); bone.attach(head);
-  const neck = skin.skeleton.bones.find((b) => /Neck$/.test(b.name)), collar = new THREE.Group(), np = neck.getWorldPosition(new V());
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.035, 10, 36), lit(new THREE.MeshStandardMaterial({ color: '#7d1d16', roughness: 0.5 }), own)); band.rotation.x = Math.PI / 2 - 0.5; collar.add(band);
-  const bell = new THREE.Mesh(new THREE.SphereGeometry(0.05, 18, 14), lit(new THREE.MeshStandardMaterial({ color: '#5d4a22', roughness: 0.42, metalness: 0.5 }), own)); bell.position.set(0, -0.23, 0.33); collar.add(bell);
-  collar.position.copy(np).add(new V(0, -0.02, 0.08)); scene.add(collar); neck.attach(collar);
+  const head = catHead(own, hg.scene); head.position.copy(hp).add(new V(0, 0.16, 0.16)); head.scale.setScalar(1.12); scene.add(head); bone.attach(head);
+  // the body came with a head of its own: drop what sits inside the new one, or it shows in the open mouth
+  root.updateMatrixWorld(true); {
+    const at = head.localToWorld(new V(0, -0.12, 0.12)), v = new V(), g = skin.geometry, ix = g.index.array;
+    const inside = Uint8Array.from({ length: g.attributes.position.count }, (_, i) => skin.getVertexPosition(i, v).applyMatrix4(skin.matrixWorld).distanceTo(at) < 0.46);
+    const keep = []; for (let i = 0; i < ix.length; i += 3) if (!(inside[ix[i]] && inside[ix[i + 1]] && inside[ix[i + 2]])) keep.push(ix[i], ix[i + 1], ix[i + 2]);
+    g.setIndex(keep);
+  }
+  const neck = skin.skeleton.bones.find((b) => /Neck$/.test(b.name)), collar = head.collar, np = neck.getWorldPosition(new V());
+  head.collar.children[0].rotation.x = 0.5; head.collar.children[1].position.set(0, -0.24, 0.4);
+  collar.position.copy(np).add(new V(0, -0.2, 0.08)); scene.add(collar); neck.attach(collar);
   let now = 'idle';
   const cat = {
     root, head, own,
