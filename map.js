@@ -112,6 +112,7 @@ export const CAMS = [
 ];
 export const DESK = { x: 36.6, z: 34.9 };     // sit here to use the cameras
 export const FUSE = { x: 43.6, z: 15.8, y: 1.5 };
+export const CRATE = { x: 39.7, z: 2.7 };               // what goes in here gets sold
 export const INTERCOM = { x: 39.02, z: 5.9, y: 1.45 };
 
 // Lamps. kind: 'e' emergency (works without power), 'm' mains, 'f' failing mains tube
@@ -124,7 +125,7 @@ export const LAMPS = [
 
 // Notes to read. y is the surface they lie on.
 export const NOTES = [
-  { x: 19.3, z: 31.25, y: 0.8, turn: 80, title: 'Left at the front desk', text: 'You\'re the clearance crew? Good. Tag anything worth selling.\n\nThe front doors lock behind you, that\'s normal. Go out by the loading bay. The shutter needs power first: fuse box is in the Stockroom, east side.\n\nDo NOT count the furniture. I mean it. It will only upset you.\n\n– Pat, day shift' },
+  { x: 19.3, z: 31.25, y: 0.8, turn: 80, title: 'Left at the front desk', text: 'You\'re the clearance crew? The wreckers come Monday, so what\'s worth money goes tonight.\n\nTag anything that will sell: clocks, brass, china. Carry it to the sale crate in the loading bay. We need {quota} or nobody gets paid. You\'ll hear what it fetched once you\'re out.\n\nThe front doors lock behind you. Leave by the bay shutter. It needs power: fuse box, Stockroom, east side.\n\nDo NOT count the furniture. I mean it.\n\n– Pat, day shift' },
   { x: 43.35, z: 18.2, y: 1.0, turn: -90, title: 'Stockroom, inside the rack', text: 'Whoever is turning the power back on:\n\nThe pen in Observation is held by an electric lock. When the mains came back after the storm, the lock opened by itself for a second.\n\nA second was enough. We got it back in with a wheelchair and a birthday cake. Please don\'t ask.' },
   { x: 33.9, z: 2.95, y: 0.8, turn: 8, title: 'Observation log, 2544', text: 'Day 3. Repeats any word it hears.\nDay 9. Repeats footsteps.\nDay 16. We counted eleven chairs in here this morning. We own ten.\nDay 17. It breathes, if you watch long enough. It doesn\'t like being watched.\nDay 20. The cameras are not fooled. It only bothers to fool people.\n\n2543 still hasn\'t moved. We think it\'s afraid of its neighbour.\n\n– Dr. A. Wren' },
   { x: 36.95, z: 34.5, y: 0.8, turn: -80, title: 'Taped to the monitor', text: 'CHECK THE CAMERAS BEFORE YOU WALK INTO A ROOM.\n\nOn screen it looks like what it is.\n\nIf it\'s already after you: break its line of sight, THEN get in a cabinet. If it sees the door close, it knows how doors work.' },

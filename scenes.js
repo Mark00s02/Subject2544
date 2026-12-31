@@ -16,7 +16,7 @@ const lampLight = { at: home(0.3, 2.5, 0.2), to: home(0, 0, 0), power: 34, wide:
 
 export const SCENES = {
   intro: [
-    { secs: 5.5, cam: [21.3, 1.25, 31.2], to: [21.9, 1.35, 32], look: [23, 1.25, 36], power: 3, line: 'Brindle & Sons, toymakers. Shut since 1986. You have one night to clear it out.',
+    { secs: 5.5, cam: [21.3, 1.25, 31.2], to: [21.9, 1.35, 32], look: [23, 1.25, 36], power: 3, line: 'Brindle & Sons, toymakers. Shut since 1986. You are here to tag what will sell.',
       start: (f) => { f.lamps = 0; f.doors(1.25); f.play('squeak', { rate: 0.5, vol: 0.7 }); } },
     { secs: 3.2, cam: [23, 1.5, 32.6], look: [23, 1.3, 36], power: 6, line: 'The doors lock behind you. They told you that was normal.',
       every: (f, t) => { f.doors(1.25 * (1 - ease(t / 0.45))); if (f.once('slam', t > 0.4)) { f.play('metalslam'); f.play('slam', { rate: 0.6 }); } if (f.once('chain', t > 1.1)) f.play('sheet', { rate: 1.4, vol: 0.5 }); } },

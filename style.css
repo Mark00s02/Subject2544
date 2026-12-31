@@ -20,15 +20,25 @@ button { cursor: pointer; border: 0; padding: 9px 20px; font-weight: 700; font-s
 button:hover:enabled { background: #5d2013; } button:disabled { opacity: .65; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 3px solid #fff3cf; outline-offset: 2px; }
 /* settings open: everything has to stay on the paper, below the string */
-.tag:has(#settings:not([hidden])) h1 { font-size: 38px; margin-bottom: 16px; } .tag:has(#settings:not([hidden])) :is(br, #blurb) { display: none; }
+.tag:has(:is(#settings, #lobby):not([hidden])) h1 { font-size: 38px; margin-bottom: 16px; } .tag:has(:is(#settings, #lobby):not([hidden])) :is(br, #blurb) { display: none; }
 #settings { margin-top: 20px; display: grid; gap: 10px; }
 #settings label { display: grid; grid-template-columns: 120px 1fr; align-items: center; }
 #settings input { accent-color: #8e2415; }
+/* the crew room is written on the same tag */
+#door, #room { display: grid; gap: 12px; justify-items: start; } #door label { display: grid; gap: 4px; font-weight: 700; } #door label span { display: flex; gap: 8px; }
+#door input { width: 210px; padding: 7px 10px; border: 2px solid #38140c; background: #fff3; color: #38140c; } #codeIn { width: 120px; text-transform: uppercase; letter-spacing: .12em; }
+#code { font-size: 30px; letter-spacing: .1em; margin: 0 8px 0 4px; } #room button, #back { font-size: 17px; padding: 6px 14px; } #room #start { font-size: 22px; padding: 9px 26px; background: #8e2415; }
+#crewList li { font-size: 21px; font-weight: 700; } #crewList b { display: inline-block; width: 15px; height: 15px; margin-right: 10px; border: 2px solid #38140c; border-radius: 50%; } #crewList .talks b { outline: 3px solid #8e2415; } #note { margin-top: 12px; font-weight: 700; color: #8e2415; overflow-wrap: anywhere; }
 #keys { align-self: end; padding-bottom: 7vh; text-shadow: 0 1px 4px #000; }
 #keys div { display: grid; grid-template-columns: 104px auto; } #keys dt { font-weight: 700; color: #e2ad48; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
-#goal { position: absolute; left: 34px; top: 28px; max-width: 340px; font-size: 19px; transition: opacity 1s; }
+#goals { position: absolute; left: 34px; top: 28px; max-width: 360px; } #goal { font-size: 19px; transition: opacity 1s; } #job { margin-top: 8px; font-size: 17px; color: #e2ad48; white-space: pre-line; }
+ul { list-style: none; padding: 0; }
+#crew { position: absolute; right: 34px; top: 28px; text-align: right; font-weight: 700; } #crew .talks::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: currentColor; } #crew small { color: #eadfc4; font-weight: 500; font-size: 16px; }
+#bag { position: absolute; left: 34px; bottom: 30px; font-size: 17px; } #bag span { display: block; font-weight: 700; } #bag .none { font-weight: 500; opacity: .6; } #bag small { font-size: 16px; }
+#list { position: absolute; left: 50%; top: 50%; width: min(620px, 80vw); transform: translate(-50%, -54%); padding: 26px 32px; background: #100c09e8; } #list h2 { font: 400 30px Chango, serif; color: #d8a23a; } #list p { margin-top: 12px; } #list b { display: block; } #list .done { opacity: .5; } #list small { display: block; margin-top: 18px; font-size: 16px; opacity: .8; }
+#ghost { position: absolute; left: 0; right: 0; top: 15%; text-align: center; font-size: 21px; font-weight: 700; }
 #dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #eadfc4; opacity: .55; }
 #prompt { position: absolute; left: 0; right: 0; top: 56%; text-align: center; font-weight: 700; }
 #prompt:not(:empty)::before { content: ''; position: absolute; z-index: -1; left: 50%; top: -14px; bottom: -14px; width: 420px; margin-left: -210px; background: radial-gradient(closest-side, #000b, #0000); }
@@ -39,12 +49,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff3cf; outline-
 #cam { position: absolute; inset: 30px 34px; font-size: 22px; } #camName { font-weight: 700; } #camHelp { position: absolute; right: 0; bottom: 0; font-size: 18px; }
 #skip { display: none; position: absolute; right: 34px; bottom: 3.4vh; font-size: 17px; opacity: .7; }
 .film #hud::before, .film #hud::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #000; } .film #hud::before { top: 0; } .film #hud::after { bottom: 0; }
-.film :is(#goal, #dot, #prompt, #breath) { display: none; } .film #skip { display: block; z-index: 1; } .film #line { z-index: 1; }
+.film :is(#goal, #dot, #prompt, #breath, #goals, #crew, #bag, #list, #ghost) { display: none; } .film #skip { display: block; z-index: 1; } .film #line { z-index: 1; }
 #slats { position: fixed; inset: 0; background: linear-gradient(90deg, #050302 0 31%, transparent 31.6% 68.4%, #050302 69%), repeating-linear-gradient(#0a0604 0 5.4vh, #1a100a 5.6vh, transparent 6vh 9.6vh, #0a0604 10vh); }
 
 #paper { position: fixed; inset: 0; display: grid; place-items: center; background: #0009; }
-#paper article { width: min(560px, 88vw); max-height: 86vh; overflow: auto; padding: 44px 48px 26px; background: #e6dabb url(assets/art/paper.webp) 0 0 / cover; background-blend-mode: multiply; color: #26263f; transform: rotate(.7deg); }
-#paper h2 { font: 700 17px Barlow; color: #7b4a2f; margin-bottom: 14px; } #paper p { font: 33px/1.02 Reenie, cursive; white-space: pre-wrap; } #paper small { display: block; margin-top: 22px; font-size: 16px; color: #7b4a2f; }
-#end { position: fixed; inset: 0; display: grid; place-items: center; background: #000; text-align: center; }
+#paper article { width: min(560px, 88vw); max-height: 86vh; overflow: auto; padding: 5vh 48px 26px; background: #e6dabb url(assets/art/paper.webp) 0 0 / cover; background-blend-mode: multiply; color: #26263f; transform: rotate(.7deg); }
+#paper h2 { font: 700 17px Barlow; color: #7b4a2f; margin-bottom: 14px; } #paper p { font: min(33px, 4.3vh)/1.02 Reenie, cursive; white-space: pre-wrap; } #paper small { display: block; margin-top: 22px; font-size: 16px; color: #7b4a2f; }
+#end { position: fixed; inset: 0; overflow: auto; display: grid; place-items: center; background: #000; text-align: center; }
 #end h2 { font: 400 54px/1.05 Chango, serif; color: #d8a23a; } #end p { margin: 16px auto 28px; max-width: 460px; font-size: 21px; white-space: pre-line; }
+/* the auction house's list, on the paper from the notes */
+#end.sold > div { width: min(700px, 92vw); margin: 3vh 0; padding: 34px 46px 30px; background: #e6dabb url(assets/art/paper.webp) 0 0 / cover; background-blend-mode: multiply; color: #26263f; }
+#end.sold h2 { font-size: 46px; color: #8e2415; } #end.sold p { margin: 14px auto 18px; font-size: 18px; max-width: none; }
+#tally { margin-top: 18px; columns: 2; column-gap: 40px; font: 28px/1.1 Reenie, cursive; text-align: left; }
+#tally li { display: flex; justify-content: space-between; gap: 10px; break-inside: avoid; animation: write .01s backwards; } #tally b { font-weight: 400; } #tally .sum { column-span: all; font: 700 23px/1.4 Barlow; border-top: 2px solid #26263f; } #tally .sum + .sum { border: 0; } #tally .sum b { font-weight: 700; } #tally .aside { column-span: all; font: 500 17px/1.4 Barlow; }
+@keyframes write { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #tally li { animation: none; } }
 @media (max-width: 860px) { #keys { display: none; } }
