@@ -1,8 +1,8 @@
 # Subject 2544
 
-First-person horror game in the browser, alone or with up to five people. You are the clearance crew of an abandoned toy
-works: tag what is worth money, get it into the sale crate, get out. You share the building with Copycat, a toy that
-copies whatever it hears and, lately, whatever it sees. Any piece of furniture could be it.
+First-person horror game in the browser, alone or with up to five people. You are the clearance crew of an
+abandoned building: tag what is worth money, get it into the sale crate, get out. There are three buildings, and each has
+its own story, its own monster and its own cutscenes.
 
 **To play:** double-click `play.bat` (needs [Node.js](https://nodejs.org)), or run `npm install` and `npm start`.
 Headphones help.
@@ -18,9 +18,11 @@ Headphones help.
 
 Pick one in the menu; with friends, whoever started the crew picks it.
 
-- **The toy works,** two floors
-- **The toy shop,** one floor
-- **The children's home,** two floors
+| Building | What lives there | How to survive it |
+|---|---|---|
+| **The toy works,** two floors | **Copycat** copies what it hears and what it sees. Any piece of furniture could be it. | Check a room on the cameras before you walk in: they show what it really is. Do not stare at it. |
+| **The toy shop,** one floor | **Conker,** the squirrel that fetches. Faster than you. Carries off valuables and hoards them in the Lantern Room. | He cannot stand light. Keep your torch on his face until he runs. Every time, it takes a little longer. |
+| **The children's home,** two floors | **Hush,** the night nurse. Has no eyes and hears everything, also through the floor. With friends, also your voice when the microphone is on. | Crouch, and stay out of reach. Steps, taking things, cabinet doors and talking bring it to you. |
 
 M takes out the floor plan: every room on both floors, you, your friends, the crate, the fuse box, the intercom, the
 camera screens and the cabinets. It does not show the tapes or the monster. The game goes on while you look at it.
@@ -56,10 +58,12 @@ volume in the settings. The game runs in the browser of whoever started the crew
 Cutscenes tell the story at the start, along the way and at the end. Space skips them. There are two endings: one if it
 ever catches you, one if it never does.
 
-**Tips:** the cameras in Security show what it really is. Staring at it too long annoys it. Cabinets only work if it did
+With friends and your microphone on, Hush comes when you talk near it. The game only checks whether you are talking; nothing is recorded. Mute (V) and it hears nothing.
+
+**Tips:** cabinets only work if it did
 not see you climb in; there are two in the Loading Bay for when the shutter goes up. The dummies move when you look away.
 
 `npm test` checks that the map can be finished and lets simple robots play it, alone and in crews.
 
-Files: `maps.js` the three buildings, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.

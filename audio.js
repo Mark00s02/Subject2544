@@ -1,7 +1,7 @@
 // Sound. Things in the world are placed in 3D and go dull when a wall is in the way.
 import { sees, over, level, RISE } from './map.js';
 
-const NAMES = ['amb', 'drone1', 'drone2', 'heart', 'jumpscare', 'tired', 'step1', 'step2', 'step3', 'musicbox', 'roar_01', 'roar_02', 'roar_03', 'scream_01', 'monster_01', 'cute_01', 'cute_04', 'cute_08', 'breath', 'machine', 'switch', 'slam', 'door', 'metalslam', 'squeak', 'sheet', 'noise'];
+const NAMES = ['amb', 'drone1', 'drone2', 'heart', 'jumpscare', 'tired', 'step1', 'step2', 'step3', 'musicbox', 'roar_01', 'roar_02', 'roar_03', 'scream_01', 'monster_01', 'cute_01', 'cute_04', 'cute_08', 'bug_01', 'bug_03', 'eat_01', 'scream_02', 'snore', 'troll_02', 'cough_01', 'breath', 'machine', 'switch', 'slam', 'door', 'metalslam', 'squeak', 'sheet', 'noise'];
 const MUSIC = new Set(['amb', 'drone1', 'drone2', 'musicbox']), buf = {};
 let ctx, master, music, call, ear = { x: 0, z: 0 };
 

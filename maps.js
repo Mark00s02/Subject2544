@@ -1,5 +1,6 @@
 // The three buildings, as plain data: rooms, doors, furniture and what lies where. map.js loads one of them at a time.
 // An upper floor is a second area of the same grid, UP cells further down, joined by a staircase that exists in both.
+import { STORIES } from './stories.js';
 import { SIZE } from './sizes.js';
 
 export const RISE = 3.4, UP = 40;
@@ -138,7 +139,7 @@ function plan(id, name, about) {
   const b = { id, name, about, ROOMS: {}, DOORS: [], PROPS: [], TAPE_SPOTS: [], FAKES: [], DUMMIES: [], CAMS: [], LAMPS: [], NOTES: [], SPOTS: [], PICS: [], MURALS: [], CLOCKS: [], ALARMS: [], AT: {}, STAIRS: null };
   // A new room. `fill` gets a kit that measures u from the west wall and v from the north wall, in metres
   b.room = (key, title, at, high, look, fill = () => {}, more = {}) => {
-    b.ROOMS[key] = { name: title, at, high, ...look, ...more };
+    b.ROOMS[key] = { name: title, at, high, ...look, ...more }; b.AT[key] ||= [at[0], at[1]]; // scenes in a room of its own are measured from its corner
     const [X, Z] = at, R = at[2] + 1, D = at[3] + 1, add = (q) => b.PROPS.push(q);
     const by = (side) => (m, t, y = 0, s = 1) => { const back = -SIZE[m][2] * s + 0.04; add(p(m, side === 'w' ? X + back : side === 'e' ? R - back : X + t, side === 'n' ? Z + back : side === 's' ? D - back : Z + t, R90[side], y, s)); };
     fill({ n: by('n'), s: by('s'), w: by('w'), e: by('e'), m: (m, u, v, turn = 0, y = 0, s = 1) => add(p(m, X + u, Z + v, turn, y, s)), wide: R - X, deep: D - Z,
@@ -167,7 +168,7 @@ function plan(id, name, about) {
     const [bx] = b.AT.bay, [lx, lz] = b.AT.lab, [sx, sz] = b.AT.security, [fx, fz] = b.AT.lobby, [wx, wz] = b.AT.west, [hx, hz] = b.AT.hall, move = (o, x, z) => ({ ...o, x: o.x + x, z: o.z + z });
     Object.assign(b, { EXIT: move(EXIT, bx, 0), CRATE: move(CRATE, bx, 0), INTERCOM: move(INTERCOM, bx, 0), GLASS: { x: GLASS.x + lx, z0: GLASS.z0 + lz, z1: GLASS.z1 + lz, x0: 26 + lx }, PEN: move(PEN, lx, lz), OTHER: move(OTHER, lx, lz), FAR: { x: 28.5 + lx, z: 7.4 + lz },
       DESK: move(DESK, sx, sz), START: move(START, fx, fz), CALL: { x: 14 + wx, z: 17.5 + wz }, BOX: { x: 23 + hx, z: 19.4 + hz } });
-    b.NOTES = b.NOTES.map((n) => ({ ...n, text: n.text.replace('{fuse}', fuse) }));
+    b.STORY = STORIES[id]; b.NOTES = b.NOTES.map((n) => { const m = { ...n, ...b.STORY.notes[n.title] }; return { ...m, text: m.text.replace('{fuse}', fuse) }; });
     b.CAMS = b.CAMS.map((c, i) => { const at = Object.values(b.ROOMS).find(({ at: a }) => c.x >= a[0] && c.x <= a[2] + 1 && c.z >= a[1] && c.z <= a[3] + 1); return { ...c, name: `${i + 1}  ${at.name}` }; });
     b.W = 46; b.H = Math.max(...Object.values(b.ROOMS).map((r) => r.at[3])) > UP ? 38 + UP : 38; return b;
   };
@@ -278,7 +279,7 @@ function works() {
 function shop() {
   const b = plan('shop', 'The toy shop', 'one floor'), wood = dress('green_rough_planks', 'herringbone_parquet', '#c6cdbb', '#efe8d4');
   b.take('lobby', -8, 0, { name: 'Shop Entrance', ...dress('decrepit_wallpaper', 'marble_tiles', '#6d2f33', '#d8bf98') }); b.take('hall', -8, 0, { name: 'Shop Floor', ...dress('worn_plaster_wall', 'herringbone_parquet', '#8a3a30', '#e0c98f') }); b.take('security', -8, 0);
-  b.take('lab', -6, 0); b.take('bay', -37, 0, { wall: 'red_brick_03' }); b.take('workshop', -5, 0, { name: 'Repair Shop', wall: 'red_brick_03', dado: '#ffffff', top: '#ffffff' }); b.take('canteen', -8, 0, { name: 'Tea Room', ...dress('decrepit_wallpaper', 'marble_tiles', '#54707a', '#d9c7a6') });
+  b.take('lab', -6, 0, { name: 'Display Room' }); b.take('bay', -37, 0, { wall: 'red_brick_03' }); b.take('workshop', -5, 0, { name: 'Repair Shop', wall: 'red_brick_03', dado: '#ffffff', top: '#ffffff' }); b.take('canteen', -8, 0, { name: 'Tea Room', ...dress('decrepit_wallpaper', 'marble_tiles', '#54707a', '#d9c7a6') });
   b.AT.north = [0, 0]; b.AT.west = [10, 0];
   b.way('north', 'Back Corridor', [2, 10, 43, 11], corridor((k) => { k.m('hand_truck', 7.6, 0.4, 20); k.m('cardboard_box_01', 20.6, 0.4, 30); k.m('cardboard_box_01', 28.4, 1.6, 80); k.m('korean_fire_extinguisher_01', 34.5, 0.2, 0); k.loot([0.7, 1.5, 0], [31, 0.5, 0]); k.red(41.85, 1); k.red(12, 0.15); k.fake('cardboard_box_01', 17, 1.6, 10); k.pic('n', 14, 2, 0.8); k.pic('n', 26.6, 3, 1); }));
   b.way('west', 'Long Corridor', [23, 12, 24, 27], corridor((k) => { k.m('wheelchair_01', 0.5, 12.2, 170); k.loot([1.6, 9, 0]); k.red(1.85, 3); k.red(0.15, 9); k.fake('SchoolChair_01', 1.4, 1.2, -80); k.pic('w', 3.4, 1, 0.8); k.pic('e', 8, 0, 0.8); }));
@@ -290,13 +291,13 @@ function shop() {
   b.room('theatre', 'Lantern Room', [2, 13, 6, 24], 3, dress('painted_brick', 'dirty_carpet', '#8d6f78', '#b79aa0'), theatre);
   b.DOORS.push([4, 9, 5, 9, 'bay'], [12, 9, 13, 9, 'workshop'], [24, 9, 25, 9, 'lab'], [37, 9, 38, 9, 'stock'], [14, 12, 15, 13, 'hall'], [14, 25, 15, 25, 'hall'], [7, 18, 7, 19, 'hall'], [22, 18, 22, 19, 'hall'], [14, 28, 15, 28, 'lobby'], [21, 33, 22, 34, 'security'],
     [25, 25, 25, 26, 'canteen'], [25, 16, 25, 17, 'dolls'], [32, 20, 33, 21, 'dolls'], [40, 12, 41, 12, 'library'], [36, 15, 36, 16, 'library'], [40, 23, 41, 23, 'parlour'], [36, 26, 36, 27, 'parlour'], [3, 25, 4, 25, 'theatre']);
-  b.FUSE = { x: 43.6, z: 5, y: 1.5 }; return b.done('Stockroom, at the far end of the back corridor');
+  b.NEST = { x: 4.2, z: 22.6 }; b.FUSE = { x: 43.6, z: 5, y: 1.5 }; return b.done('Stockroom, at the far end of the back corridor');
 }
 // ---------- the children's home: two floors ----------
 function home() {
   const b = plan('home', 'The children\'s home', 'two floors'), u = UP;
   b.take('lobby', -4, 0, dress('painted_brick', 'checkered_pavement_tiles', '#8fa39a', '#d8d6c4')); b.take('hall', -4, 0, { name: 'Day Room', ...dress('worn_plaster_wall', 'herringbone_parquet', '#516a80', '#d6cba6') }); b.take('security', -4, 0, { name: 'Night Porter' });
-  b.take('lab', -24, 0); b.take('bay', -18, 0, { name: 'Loading Bay', wall: 'painted_brick' }); b.take('canteen', -3, 0, { name: 'Dining Room', ...dress('rounded_square_tiled_wall', 'marble_tiles', '#b9c7b4', '#e6e0cb') });
+  b.take('lab', -24, 0, { name: 'Glass Room' }); b.take('bay', -18, 0, { name: 'Loading Bay', wall: 'painted_brick' }); b.take('canteen', -3, 0, { name: 'Dining Room', ...dress('rounded_square_tiled_wall', 'marble_tiles', '#b9c7b4', '#e6e0cb') });
   b.AT.north = [-10, 0]; b.AT.west = [-5, 0]; b.stairs(2, 13);
   const hallway = dress('painted_brick', 'old_linoleum_flooring_01', '#8d9c8c', '#d4d0b8');
   b.way('north', 'Back Corridor', [2, 10, 38, 11], corridor((k) => { k.m('industrial_storage_cart', 25.4, 0.6, 0, 0, 0.7); k.m('trashbag', 10.6, 0.4, 40); k.m('WetFloorSign_01', 14.5, 1.4, 60); k.loot([0.8, 1.5, 0], [35.6, 0.5, 0]); k.red(36.85, 1); k.red(9, 0.15); k.fake('trashbag', 28.6, 1.6, 10); k.pic('n', 12.4, 1, 0.8); k.pic('s', 20.6, 2, 0.8); }), hallway);

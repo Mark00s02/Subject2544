@@ -170,12 +170,33 @@ for (const saw of [false, true]) {
   const [hx, hz] = d.home; Object.assign(y, { x: hx + 2, z: hz }); face(y, { x: hx, z: hz }); Object.assign(d, { x: hx + 4, rest: 0.01 }); G.step(g, 0.1, null); assert(d.x !== hx, 'a dummy appears out of nowhere'); y.yaw += Math.PI; d.x = hx + 30; d.rest = 0.01; G.step(g, 0.1, null); assert.equal(d.x, hx);
 }
 // It never appears or disappears in front of you
-{
+if (M.STORY.beast === 'copycat') {
   const g = G.newGame(seeded(5)); for (let i = 0; i < 300; i++) { g.you.x = M.START.x; g.you.z = 32; g.you.yaw = i; G.becomeProp(g); if (g.cat.fake) assert(!M.sees(g.cat.x, g.cat.z, M.START.x, 32)); }
 }
+// A quiet corridor, somebody at one end and the monster `d` metres away
+const meet = (d, mode, me = {}) => { const g = G.newGame(seeded(6)), y = g.you, c = g.cat; g.power = true; M.world.penOpen = true; M.buildPaths(); g.dummies = []; Object.assign(y, { x: M.START.x, z: M.START.z, yaw: 0, pitch: 0, torch: false }, me); Object.assign(c, { mode, x: y.x, z: y.z - d, yaw: 0, grace: 0, goal: null, path: null, seen: { x: y.x, z: y.z } }); return g; };
+const run = (g, secs, keys = {}, each = () => {}) => { const got = []; for (let i = 0; i < secs * 30 && !g.over; i++) { each(g); G.step(g, 1 / 30, keys); got.push(...g.events.splice(0).map((e) => e.type)); } return got; };
+if (M.STORY.beast === 'squirrel') {
+  { const g = meet(5, 'chase'); run(g, 4); assert.equal(g.over, 'dead', 'in the dark he gets you'); }
+  const g = meet(5, 'chase', { torch: true }), z = g.cat.z; const got = run(g, 1); assert.equal(g.cat.mode, 'cower'); assert(Math.abs(g.cat.z - z) < 0.3, 'light stops him'); assert(got.includes('cower'));
+  assert(run(g, 1).includes('flee'), 'and then he bolts'); assert(g.cat.nerve > 1.3, 'braver every time'); run(g, 3); assert(!g.over && Math.hypot(g.cat.x - g.you.x, g.cat.z - g.you.z) > 7);
+  const h = meet(5, 'chase', { torch: true }); run(h, 0.5); h.you.torch = false; run(h, 4); assert.equal(h.over, 'dead', 'light off too soon');
+  const k = meet(5, 'roam', { x: M.CALL.x, z: M.CALL.z, hide: M.HIDES[0] }), l = k.loot[0]; Object.assign(k.cat, { x: M.START.x, z: M.START.z, t: 20 }); k.loot = [l]; Object.assign(l, { at: 'here', x: M.START.x, z: M.START.z - 3 });
+  const did = run(k, 60, {}, () => { k.cat.grace = 9; }); assert(did.includes('fetch') && did.includes('dropped')); assert(l.at === 'here' && Math.hypot(l.x - M.NEST.x, l.z - M.NEST.z) < 3, 'loot ends up in the nest');
+}
+if (M.STORY.beast === 'hush') {
+  const near = (keys, me, d = 5) => { const g = meet(d, 'search', me); g.cat.wait = 9; g.cat.mode = 'roam'; run(g, 0.7, keys); return g.cat.mode; };
+  assert.equal(near({}, { torch: true }), 'roam', 'it cannot see'); assert.equal(near({ forward: 1, crouch: true }, {}), 'roam', 'crouching is silent'); assert.equal(near({ forward: 1 }, {}), 'chase', 'steps are not');
+  assert.equal(near({}, { loud: true }), 'chase', 'nor is your voice'); assert.equal(near({}, { loud: true }, 14), 'roam', 'too far to hear');
+  const g = meet(1, 'roam'); run(g, 0.2); assert.equal(g.over, 'dead', 'it finds you by touch');
+  const up = meet(0, 'roam', { loud: true }), [sx, sz] = M.SPOTS.find(([, z]) => M.level(z) !== M.level(M.START.z)); Object.assign(up.you, { x: sx, z: sz }); Object.assign(up.cat, { x: sx, z: M.over(sz, M.START.z), wait: 9 }); run(up, 0.2); assert.equal(up.cat.mode, 'search', 'it hears through the floor');
+}
+M.world.penOpen = false; M.buildPaths();
+// Every building tells its whole story
+{ const T = M.STORY, all = ['intro', 'power', 'tape2', 'tape4', 'opening', 'outside', 'caught', 'clean']; assert.deepEqual(Object.keys(SCENES[M.id]).sort(), all.sort()); assert(T.lines.length === 4 && T.ends.length === 2 && T.after.length === 2 && T.tips.length === 2 && T.lost.length && T.blurb && T.hint && T.whose); }
 // Cutscenes: cameras stand in the open, subtitles stay up long enough to read
-for (const [name, shots] of Object.entries(SCENES)) for (const [i, s] of shots.entries()) {
-  const id = `${name} shot ${i + 1}`;
+for (const [name, shots] of Object.entries(SCENES[M.id])) for (const [i, s] of shots.entries()) {
+  const id = `${M.id} ${name} shot ${i + 1}`;
   const [dx, dz] = s.in ? M.AT[s.in] : [0, 0];
   for (const [a, , b] of [s.cam, s.to || s.cam]) { const x = a + dx, z = b + dz; assert(M.roomAt(x, z) || z < 1 || x > 50, `${id}: camera in a wall`); }
   if (s.line) assert(s.line.length / s.secs < 21, `${id}: subtitle too fast`);

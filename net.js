@@ -5,7 +5,7 @@
 import * as M from './map.js';
 import * as G from './game.js';
 
-export const SEATS = 5, VERSION = 2;
+export const SEATS = 5, VERSION = 3;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
@@ -46,7 +46,7 @@ export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power,
 export function setWorld(g, w) {
   const pen = M.world.penOpen !== !!w.power; g.crew = g.crew.filter((p) => p === g.you || w.seats.includes(p.seat)); for (const p of g.crew) p.out = !!w.out[w.seats.indexOf(p.seat)];
   Object.assign(g, { power: !!w.power, opening: !!w.opening, shutter: clamp(+w.shutter || 0, 0, 1), over: w.over === 'out' ? 'out' : null, deaths: +w.deaths || 0 }); g.tapes.forEach((t, i) => { t.got = !!w.tapes[i]; });
-  g.loot.forEach((l, i) => { const [at, x, z, y] = w.loot[i]; if ((at === 'here' || at === 'crate' || int(at, SEATS)) && [x, z, y].every(num)) Object.assign(l, { tagged: l.tagged || at !== 'here', at, x, z, y }); });
+  g.loot.forEach((l, i) => { const [at, x, z, y] = w.loot[i]; if ((at === 'here' || at === 'crate' || at === 'cat' || int(at, SEATS)) && [x, z, y].every(num)) Object.assign(l, { tagged: l.tagged || !['here', 'cat'].includes(at), at, x, z, y }); });
   g.jobs.forEach((j, i) => { [j.who, j.n, j.done, j.rooms] = w.jobs[i]; }); M.world.penOpen = g.power; M.world.exitOpen = g.shutter === 1; if (pen) M.buildPaths();
 }
 const c4 = (c) => [r2(c.x), r2(c.z), r2(c.yaw), c.mode, r2(c.speed), r2(c.step), r2(c.gaze), c.fake ? M.FAKES.indexOf(c.fake) : -1, r2(c.t), c.prey];
