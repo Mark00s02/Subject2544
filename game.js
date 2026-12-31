@@ -1,4 +1,4 @@
-// The rules: the crew, the tapes, the loot, the dummies and 2544. No graphics here, so the tests can play it.
+// The rules: the crew, the tapes, the loot, the dummies and the monsters: Copycat, Conker and Hush. No graphics here, so the tests can play it.
 // Online, the host's computer runs all of this. The others only walk their own person (`g.host` is false) and ask for the rest.
 import * as M from './map.js';
 import * as L from './loot.js';
@@ -6,12 +6,6 @@ import * as L from './loot.js';
 export const REACH = 1.9, SHUTTER_TIME = 26, BAG = 3, BONUS = 50, DOWN_TIME = 16, LEAVE_TIME = 45;
 export const JOBS = { power: 'Electrician', tapes: 'Archivist', watch: 'Lookout', list: 'Valuer', haul: 'Porter' };
 export const money = (n) => `£${n.toLocaleString('en-GB')}`;
-const LINES = [
-  '“This is Doctor Wren. It is four in the morning, and I am the only one still awake. I hope.”',
-  '“It asked me my name today. I told it. Now it says my name when I leave the room.”',
-  '“If a voice asks you to open the bay, ask it a question first. It can only give you back what you gave it.”',
-  '“Open the loading bay. Please. This is Doctor Wren. This is Doctor Wren. This is Doctor Wren.”',
-];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - M.beside(a.x, a.z, b.x, b.z));
 const yawTo = (a, b) => Math.atan2(b.x - a.x, M.beside(a.x, a.z, b.x, b.z) - a.z);
 const pick = (g, list) => list[Math.floor(g.rand() * list.length)];
@@ -24,10 +18,10 @@ export function newGame(rand = Math.random, crew = [{ seat: 0, name: 'You' }], y
   M.world.penOpen = M.world.exitOpen = false; M.buildPaths();
   const g = { rand, time: 0, power: false, shutter: 0, opening: false, over: null, deaths: 0, events: [], asks: [], read: new Set(), host: true, coop: crew.length > 1, hold: 0, quiet: 0, leave: 0 };
   const spots = [...M.TAPE_SPOTS];
-  g.tapes = Array.from({ length: 4 }, (_, i) => ({ ...spots.splice(Math.floor(rand() * spots.length), 1)[0], got: false, line: LINES[i] }));
+  g.tapes = Array.from({ length: 4 }, (_, i) => ({ ...spots.splice(Math.floor(rand() * spots.length), 1)[0], got: false, line: M.STORY.lines[i] }));
   g.crew = crew.map((p, i) => ({ seat: p.seat, name: p.name, x: M.START.x + [0, 0.9, -0.9, 1.8, -1.8][i], z: M.START.z - [0, 0.3, 0.3, 0.8, 0.8][i], yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, crouch: false, torch: true, hide: null, stepped: 0, noise: 0, slow: 0, cams: false, cam: 0, down: 0, out: false, safe: 0, watch: 0, lives: 0, film: false }));
   g.you = who(g, you);
-  g.cat = { x: M.PEN.x, z: M.PEN.z, yaw: Math.PI / 2, mode: 'pen', t: 0, path: null, repath: 0, seen: null, blind: 0, gaze: 0, fake: null, step: 0, speed: 0, prey: g.crew[0].seat };
+  g.cat = { x: M.PEN.x, z: M.PEN.z, yaw: Math.PI / 2, mode: 'pen', t: 0, path: null, repath: 0, seen: null, blind: 0, gaze: 0, fake: null, step: 0, speed: 0, prey: g.crew[0].seat, lit: 0, burn: 0, nerve: 1.3 };
   g.dummies = M.DUMMIES.map(([x, z], i) => ({ x, z, home: [x, z], yaw: i * 1.7, pose: i, moving: false, rest: 0, moved: 0 }));
   g.loot = L.deal(rand, crew.length); g.quota = Math.round(g.loot.reduce((n, l) => n + l.value, 0) * 0.6 / 50) * 50;
   // Five jobs, dealt round the crew. Alone, all of them are yours.
@@ -41,6 +35,7 @@ export const bag = (g, p) => g.loot.filter((l) => l.at === p.seat);
 export const room = (g, p) => (g.jobs.some((j) => j.id === 'haul' && j.who === p.seat) ? 5 : BAG) - bag(g, p).length;
 const job = (g, id) => g.jobs.find((j) => j.id === id);
 // Somebody left the game: what they carried stays behind, and their jobs go to someone else
+const is = (beast) => M.STORY.beast === beast;
 export function gone(g, seat) { const p = who(g, seat); if (!p) return; spill(g, p); g.crew.splice(g.crew.indexOf(p), 1); g.jobs.filter((j) => j.who === seat).forEach((j, i) => { j.who = g.crew[i % g.crew.length].seat; }); if (g.cat.prey === seat) Object.assign(g.cat, { prey: g.crew[0].seat, knows: false }); g.events.push({ type: 'gone', name: p.name }); }
 function spill(g, p) { const o = p.hide ? { x: p.hide.outX, z: p.hide.outZ } : p; bag(g, p).forEach((l, i) => { const a = { x: o.x + Math.cos(i * 1.7) * 0.4, z: o.z + Math.sin(i * 1.7) * 0.4 }; M.collide(a, 0.2); Object.assign(l, { at: 'here', x: a.x, z: a.z, y: M.ground(a.x, a.z) }); }); }
 
@@ -52,14 +47,14 @@ export function objective(g) {
   if (!g.power) return !g.read.has(0) ? 'Read the letter on the front desk' : mine('power') ? `Turn on the fuse box in the ${fuseRoom()}` : `${them('power')} turns the power on. Start tagging`;
   if (g.opening) return g.shutter >= 1 ? 'Get out through the loading bay' : 'Stay alive until the shutter is up';
   const n = 4 - tapesLeft(g);
-  return !mine('tapes') ? `${them('tapes')} needs Dr. Wren's tapes: ${n} of 4` : n < 4 ? `Find Dr. Wren's tapes: ${n} of 4` : 'Play the tapes into the loading bay intercom';
+  return !mine('tapes') ? `${them('tapes')} needs ${M.STORY.whose} tapes: ${n} of 4` : n < 4 ? `Find ${M.STORY.whose} tapes: ${n} of 4` : 'Play the tapes into the loading bay intercom';
 }
 export function jobLine(g, j) {
   if (j.id === 'power') return `Turn on the fuse box in the ${fuseRoom()}`;
-  if (j.id === 'tapes') return j.n < 4 ? `Find Dr. Wren's tapes: ${j.n} of 4` : 'Play the tapes into the loading bay intercom';
+  if (j.id === 'tapes') return j.n < 4 ? `Find ${M.STORY.whose} tapes: ${j.n} of 4` : 'Play the tapes into the loading bay intercom';
   if (j.id === 'watch') return `Catch it on the cameras in 3 different rooms: ${j.n} of 3`;
   if (j.id === 'haul') return `Take things to the sale crate, five at a time: ${j.n} of ${j.need}`;
-  return `A buyer is waiting for: ${j.wanted.map((i) => `${L.name(g.loot[i].kind)}${g.loot[i].at === 'here' ? '' : ' (tagged)'}`).join(', ')}`;
+  return `A buyer is waiting for: ${j.wanted.map((i) => `${L.name(g.loot[i].kind)}${['here', 'cat'].includes(g.loot[i].at) ? '' : ' (tagged)'}`).join(', ')}`;
 }
 // What it all fetched. Only what is in the crate or left the building in somebody's bag counts.
 export function result(g) {
@@ -116,15 +111,15 @@ export function use(g) {
   return t.kind;
 }
 // Getting in while it can see you does not work
-export function hid(g, p) { const c = g.cat; if (c.prey === p.seat) c.knows = (c.mode === 'chase' || c.mode === 'burst') && c.blind < 0.6; }
+export function hid(g, p) { const c = g.cat; if (c.prey === p.seat) c.knows = ['chase', 'burst', 'cower'].includes(c.mode) && c.blind < 0.6; if (is('hush')) hear(g, p.x, p.z); }
 
 // Something that changes the building for everybody. Runs on the host, who checks that it is possible.
 export function act(g, seat, kind, i) {
   const p = who(g, seat), c = g.cat, say = (type, data = {}) => g.events.push({ type, who: seat, ...data }); if (!p || p.down || p.out || g.over) return;
   const near = (o) => o && dist(o, p) < 3.2, may = (id) => !g.coop || job(g, id).who === seat;
   if (kind === 'tape' && near(g.tapes[i]) && !g.tapes[i].got && may('tapes')) { const t = g.tapes[i]; t.got = true; job(g, 'tapes').n++; say('tape', { line: t.line, left: tapesLeft(g) }); }
-  else if (kind === 'take' && near(g.loot[i]) && g.loot[i].at === 'here' && room(g, p) > 0) { g.loot[i].at = seat; say('take', { i }); }
-  else if (kind === 'drop' && near(M.CRATE)) { const b = bag(g, p), j = job(g, 'haul'); if (!b.length) return; for (const l of b) l.at = 'crate'; if (j.who === seat) j.n = Math.min(j.need, j.n + b.length); say('drop', { n: b.length }); if (j.n >= j.need) finishJob(g, j); }
+  else if (kind === 'take' && near(g.loot[i]) && g.loot[i].at === 'here' && room(g, p) > 0) { g.loot[i].at = seat; say('take', { i }); if (is('hush')) din(g, p); }
+  else if (kind === 'drop' && near(M.CRATE)) { const b = bag(g, p), j = job(g, 'haul'); if (!b.length) return; for (const l of b) l.at = 'crate'; if (is('hush')) din(g, p); if (j.who === seat) j.n = Math.min(j.need, j.n + b.length); say('drop', { n: b.length }); if (j.n >= j.need) finishJob(g, j); }
   else if (kind === 'fuse' && near(M.FUSE) && !g.power && may('power')) {
     g.power = true; M.world.penOpen = true; M.buildPaths();
     c.mode = 'roam'; c.t = 0; c.path = null; c.grace = 14; say('power'); const j = job(g, 'power'); j.n = 1; finishJob(g, j);
@@ -132,7 +127,7 @@ export function act(g, seat, kind, i) {
     g.opening = true; c.fake = null; c.grace = 0; c.prey = seat;
     // It hears its favourite voice, and starts from the far side of the building
     if (!inView(g, c.x, c.z) || dist(c, p) > 14) { c.x = M.CALL.x; c.z = M.CALL.z; }
-    c.mode = 'chase'; c.t = 0; c.blind = 0; c.path = null; c.seen = { x: p.x, z: p.z };
+    c.mode = 'chase'; c.t = 0; c.blind = 0; c.path = null; c.seen = { x: p.x, z: p.z }; if (is('hush')) { c.mode = 'search'; c.seen = { x: M.EXIT.x, z: M.EXIT.z + 2 }; } drop(g);
     say('opening'); finishJob(g, job(g, 'tapes'));
   }
 }
@@ -221,6 +216,11 @@ function hear(g, x, z) {
   if (c.mode === 'roam' || c.mode === 'search') { c.mode = 'search'; c.t = 0; c.path = null; c.seen = { x, z }; }
 }
 
+// Taking things and slamming doors: only matters to somebody who listens
+function din(g, p) { if (g.cat.mode !== 'pen' && apart(g.cat, p) < 9) hear(g, p.x, p.z); }
+// How far a sound travels between two people: the other floor is only a ceiling away
+const apart = (a, b) => (M.level(a.z) === M.level(b.z) ? dist(a, b) : Math.hypot(a.x - b.x, M.over(b.z, a.z) - a.z) + 7);
+
 function follow(c, dt, speed, tx, tz) {
   c.repath -= dt;
   if (!c.path || c.repath <= 0) { const way = M.path(c.x, c.z, tx, tz); if (!way) { c.path = null; return true; } c.path = way; c.repath = 0.35; }
@@ -247,6 +247,8 @@ function moveCat(g, dt) {
   let y = up.find((p) => p.seat === c.prey) || up[0]; const close = up.find((p) => p !== y && !p.hide && dist(c, p) < 2 && dist(c, p) < dist(c, y) - 1 && line(p)); if (close && c.mode === 'chase') y = close; if (c.prey !== y.seat) c.knows = false; c.prey = y.seat; // what it saw was about somebody else
 
   if (c.mode === 'pen') return;
+  if (is('squirrel') && shy(g, dt, up)) return;
+  if (is('hush')) { listen(g, dt, up); return; }
   if (c.mode === 'prop') {
     const looking = up.some((p) => !p.cams && !p.hide && dist(c, p) < 6 && sight(p, c.x, c.z, 0.965));
     c.gaze = looking ? c.gaze + dt : Math.max(0, c.gaze - dt * 0.5);
@@ -265,7 +267,7 @@ function moveCat(g, dt) {
     }
     if (c.blind < (g.opening ? 1e9 : 1.2) && !y.hide) c.seen = { x: y.x, z: y.z };
     if (dist(c, y) < 1.5 && !y.hide && line(y)) { kill(g, 'caught', y); return; }
-    const there = follow(c, dt, g.opening ? 3.8 : 4.3, c.seen.x, c.seen.z);
+    const there = follow(c, dt, is('squirrel') ? 5.2 : g.opening ? 3.8 : 4.3, c.seen.x, c.seen.z);
     if (y.hide || !g.opening) if ((there && c.blind > 0.5) || c.blind > 5 || c.t > 32) { c.mode = 'search'; c.t = 0; c.path = null; g.events.push({ type: 'lost' }); }
     return;
   }
@@ -280,11 +282,52 @@ function moveCat(g, dt) {
     if (c.t > 11) { c.mode = 'roam'; c.t = 0; c.path = null; c.goal = null; }
     return;
   }
+  if (is('squirrel') && fetch(g, dt)) return;
   // roam: drift between rooms near you, and turn into something when nobody is looking
   if (!c.goal || follow(c, dt, 1.9, c.goal.x, c.goal.z)) { c.goal = around(g, pick(g, up), 14); c.path = null; }
-  if (c.t > 9 && !g.opening && !up.some((p) => p.cams) && dist(c, up[0]) > 6 && !inView(g, c.x, c.z, 0.2)) becomeProp(g);
+  if (is('copycat') && c.t > 9 && !g.opening && !up.some((p) => p.cams) && dist(c, up[0]) > 6 && !inView(g, c.x, c.z, 0.2)) becomeProp(g);
 }
-function startChase(g, y) { const c = g.cat; c.prey = y.seat; c.mode = 'chase'; c.t = 0; c.blind = 0; c.path = null; c.knows = false; c.seen = { x: y.x, z: y.z }; g.events.push({ type: 'chase', who: y.seat }); }
+function startChase(g, y) { const c = g.cat; drop(g); c.prey = y.seat; c.mode = 'chase'; c.t = 0; c.blind = 0; c.path = null; c.knows = false; c.seen = { x: y.x, z: y.z }; g.events.push({ type: 'chase', who: y.seat }); }
+
+// ---------- Conker, the squirrel in the shop: quicker than you, cannot bear light, carries things off ----------
+// A torch in its face stops it, and after a moment it bolts. Every time it stands it a little longer.
+function shy(g, dt, up) {
+  const c = g.cat, by = up.find((p) => p.torch && !p.cams && !p.hide && dist(c, p) < 9 && sight(p, c.x, c.z, 0.93));
+  if (c.mode === 'flee') { if (follow(c, dt, 5.8, c.goal.x, c.goal.z) || c.t > 8) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null, grace: 4 }); return true; }
+  c.lit = by ? 0.2 : Math.max(0, c.lit - dt); c.burn = by ? c.burn + dt : Math.max(0, c.burn - dt * 0.6); if (!c.lit) { if (c.mode === 'cower') { const { knows } = c; startChase(g, up.find((p) => p.seat === c.prey) || up[0]); c.knows = knows; } return false; }
+  if (c.mode !== 'cower') { drop(g); Object.assign(c, { mode: 'cower', t: 0, path: null }); g.events.push({ type: 'cower' }); }
+  if (by) { c.prey = by.seat; c.blind = 0; turnTo(c, yawTo(c, by), 5 * dt); }
+  if (c.burn > c.nerve) { const y = by || up[0]; c.goal = [M.FAR, M.CALL, M.PEN, M.NEST].sort((a, b) => dist(b, y) - dist(a, y))[0]; Object.assign(c, { mode: 'flee', t: 0, path: null, burn: 0, lit: 0, knows: false, nerve: Math.min(3.2, c.nerve + 0.3) }); g.events.push({ type: 'flee' }); }
+  return true;
+}
+// Between hunts it collects what lies around and keeps it in one place
+const atNest = (l) => Math.hypot(l.x - M.NEST.x, l.z - M.NEST.z) < 3;
+function fetch(g, dt) {
+  const c = g.cat, has = g.loot.find((l) => l.at === 'cat');
+  if (has) { if (follow(c, dt, 2.6, M.NEST.x, M.NEST.z)) { drop(g); c.t = 0; } return true; }
+  if (g.opening || c.t < 12) return false;
+  if (!c.want || c.want.at !== 'here') { const l = g.loot.filter((l) => l.at === 'here' && !atNest(l)).sort((a, b) => dist(c, a) - dist(c, b))[0]; if (!l) return false; c.want = l; c.path = null; }
+  if (follow(c, dt, 2.4, c.want.x, c.want.z) || dist(c, c.want) < 1.3) { if (dist(c, c.want) < 1.8) { c.want.at = 'cat'; g.events.push({ type: 'fetch', x: c.x, z: c.z }); } else c.t = 0; c.want = null; c.path = null; }
+  return true;
+}
+// It lets go of what it carries, wherever it is
+function drop(g) { const c = g.cat; for (const l of g.loot) if (l.at === 'cat') { const a = { x: c.x + (g.rand() - 0.5) * 1.6, z: c.z + (g.rand() - 0.5) * 1.6 }; M.collide(a, 0.2); Object.assign(l, { at: 'here', x: a.x, z: a.z, y: M.ground(a.x, a.z) }); g.events.push({ type: 'dropped' }); } }
+
+// ---------- Hush, the night nurse in the children's home: blind, hears everything, goes to the noise ----------
+export const loudness = (p) => Math.max(p.noise * 2.5, p.loud ? 12 : 0); // crouching 0, walking 10, running 25, talking 12 metres
+function listen(g, dt, up) {
+  const c = g.cat, can = up.filter((p) => !p.safe && !c.grace), touch = can.find((p) => !p.hide && dist(c, p) < 1.25 && M.sees(c.x, c.z, p.x, p.z)); if (touch) { kill(g, 'caught', touch); return; }
+  const motor = g.opening && g.shutter < 1 ? 0.45 : 1, y = can.filter((p) => apart(c, p) < loudness(p) * motor).sort((a, b) => apart(c, a) - apart(c, b))[0];
+  if (y) { c.prey = y.seat; c.blind = 0; c.seen = { x: y.x, z: y.z }; if (c.mode !== 'chase' && apart(c, y) < 7) startChase(g, y); else if (c.mode === 'roam') hear(g, y.x, y.z); else if (c.mode === 'search') c.t = 0; } else c.blind += dt;
+  if (c.mode === 'chase') {
+    const p = who(g, c.prey); if (p?.hide && c.knows) { if (follow(c, dt, 4.4, p.hide.outX, p.hide.outZ) || Math.hypot(c.x - p.hide.outX, c.z - p.hide.outZ) < 0.8) kill(g, 'cabinet', p); return; }
+    const there = follow(c, dt, 4.4, c.seen.x, c.seen.z); if ((there && c.blind > 0.6) || c.blind > 6) { Object.assign(c, { mode: 'search', t: 0, path: null, knows: false }); g.events.push({ type: 'lost' }); }
+  } else if (c.mode === 'search') {
+    if (follow(c, dt, 2.7, c.seen.x, c.seen.z)) { c.seen = around(g, g.opening ? M.EXIT : c.seen, g.opening ? 7 : 4); c.path = null; }
+    if (c.t > 10 && !g.opening) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null });
+  } else if (c.wait > 0) c.wait -= dt; // it stands still and listens
+  else if (!c.goal || follow(c, dt, 1.7, c.goal.x, c.goal.z)) { if (c.goal) c.wait = 2.5; c.goal = around(g, pick(g, up), 14); c.path = null; }
+}
 
 function around(g, o, r) {
   for (let i = 0; i < 40; i++) {
@@ -306,6 +349,7 @@ export function becomeProp(g) {
 
 const far = () => ({ ...M.FAR, mode: 'roam', t: 0, path: null, goal: null, fake: null, gaze: 0, grace: 10, knows: false });
 function kill(g, how, p) {
+  drop(g);
   g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat });
   if (!g.coop) { g.over = 'dead'; return; }
   Object.assign(p, { down: DOWN_TIME, cams: false }); Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false });

@@ -10,6 +10,8 @@ Everything below is free to use. CC0 means public domain, no credit required, gi
   - eyes: [MakeHuman system assets, eyes](https://opengameart.org/content/makehuman-system-assets-eyes), OpenGameArt
   - fur: a photo from [Fur of tiger, giraffe and zebra](https://opengameart.org/content/fur-of-tiger-giraffe-and-zebra), OpenGameArt
   - collar: [Leather collar](https://opengameart.org/content/leather-collar), OpenGameArt, with Poly Haven leather. Bell: [Sleigh bell](https://opengameart.org/content/sleigh-bell-3d-model), OpenGameArt
+- **Conker, the squirrel in the toy shop:** [Undead squirrel, animated](https://opengameart.org/content/undead-squirrel-animated), OpenGameArt, CC0
+- **Hush, the nurse in the children's home:** body from [Horror monster](https://opengameart.org/content/horror-monster-0), OpenGameArt, CC0; movements from [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) by Quaternius, CC0
 - **Subject 2543:** [Darsh, undead creature](https://opengameart.org/content/darsh-undead-creature), OpenGameArt, CC0
 - **Dummies:** [Universal Animation Library 2](https://opengameart.org/content/universal-animation-library-2) by Quaternius, CC0
 - **The crew:** suit and gas mask from [Hazmat Zombie](https://opengameart.org/content/hazmat-zombie), OpenGameArt, CC0, with the blood cleaned off; movements from a character by [Quaternius](https://quaternius.com), CC0; fabric creases from Poly Haven, CC0

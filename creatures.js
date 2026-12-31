@@ -61,6 +61,18 @@ function catHead(own, model) {
   return g;
 }
 
+// The other two came with everything they need: skin, bones and movements
+const BEASTS = { squirrel: { size: 0.6, head: 'Head', pace: 5.2, slowest: 0.5 }, hush: { size: 0.95, head: 'mixamorigHead', pace: 1.7, slowest: 0.8 } };
+async function loadBeast(scene, kind) {
+  const how = BEASTS[kind], file = await new GLTFLoader().loadAsync(`assets/chars/${kind}.glb`), own = { value: new V() }, root = new THREE.Group(), body = file.scene, mixer = new THREE.AnimationMixer(body), acts = {}; root.add(body); body.scale.multiplyScalar(how.size);
+  body.traverse((m) => { if (!m.isMesh) return; const { map, normalMap, roughness, name } = m.material, hairy = name === 'face'; m.material = lit(new THREE.MeshStandardMaterial({ map, normalMap, roughness, alphaTest: hairy ? 0.4 : 0, side: hairy ? THREE.DoubleSide : THREE.FrontSide }), own); m.castShadow = true; m.frustumCulled = false; });
+  for (const clip of file.animations) acts[clip.name] = mixer.clipAction(clip);
+  acts.idle.play(); mixer.setTime(0.1); root.updateMatrixWorld(true); const low = new THREE.Box3(); body.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); low.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); body.position.y -= low.min.y;
+  const head = body.getObjectByName(how.head); head.eyes = []; root.visible = false; scene.add(root); let now = 'idle';
+  return { root, head, own, pace: how.pace, slowest: how.slowest, detail() {},
+    act(name, speed = 1, fade = 0.2) { const a = acts[name] || acts.idle; a.timeScale = speed; if (now === name) return; (acts[now] || acts.idle).fadeOut(fade); a.reset().fadeIn(fade).play(); now = name; }, update(dt) { mixer.update(dt); } };
+}
+
 export async function loadCreatures(scene) {
   const L = new GLTFLoader(), [cg, dg, og, hg, wg, fg] = await Promise.all(['copycat', 'dummy', 'darsh', 'head', 'crew', '../props/vintage_flashlight'].map((n) => L.loadAsync(`assets/chars/${n}.glb`)));
   fur.value = await new THREE.TextureLoader().loadAsync('assets/tex/tiger_fur.webp'); fur.value.colorSpace = THREE.SRGBColorSpace; fur.value.wrapS = fur.value.wrapT = THREE.MirroredRepeatWrapping; fur.value.anisotropy = 4;
@@ -96,10 +108,10 @@ export async function loadCreatures(scene) {
   collar.position.copy(np).add(new V(0, -0.2, 0.08)); scene.add(collar); neck.attach(collar);
   let now = 'idle';
   const cat = {
-    root, head, own,
+    root, head, own, pace: 3.1, slowest: 0,
     // fewer layers of fur when it is far away
     detail(d) { const step = d < 4.5 ? 1 : d < 9 ? 2 : 4; if (step !== this.step) { this.step = step; root.traverse((o) => { if (o.userData.layer) o.visible = o.userData.layer % step === 1 % step || o.userData.layer === SHELLS - 1; }); } },
-    act(name, speed = 1, fade = 0.25) { const a = acts[name]; a.timeScale = speed; if (now === name) return; acts[now].fadeOut(fade); a.reset().fadeIn(fade).play(); now = name; },
+    act(name, speed = 1, fade = 0.25) { name = { run: 'Giant Run', attack: 'Right Punch' }[name] || (acts[name] ? name : 'idle'); const a = acts[name]; a.timeScale = speed; if (now === name) return; acts[now].fadeOut(fade); a.reset().fadeIn(fade).play(); now = name; },
     update(dt, jaw) { mixer.update(dt); if (Math.abs(jaw - head.mouth) > 0.002) { head.mouth += (jaw - head.mouth) * Math.min(1, dt * 12); head.gape(head.mouth); } },
   };
 
@@ -135,5 +147,8 @@ export async function loadCreatures(scene) {
       name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, INK[i]); tag.material.needsUpdate = true; },
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
   });
-  return { cat, dummies, crew, other: { mix: om, o: holder, home() { holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
+  const cats = { copycat: cat };
+  return { cat, dummies, crew,
+    async fetch(kind) { cats[kind] ||= await loadBeast(scene, kind); }, use(kind) { for (const c of Object.values(cats)) c.root.visible = false; this.cat = cats[kind]; },
+    other: { mix: om, o: holder, home() { holder.visible = M.STORY.beast === 'copycat'; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
 }

@@ -5,11 +5,11 @@ import { MAPS, UP, RISE } from './maps.js';
 
 export { MAPS, UP, RISE };
 export const DOOR_HIGH = 2.45;
-export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, solids;
+export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, solids;
 let cells, near, free, from;
 
 export function load(name) {
-  ({ id, W, H, ROOMS, DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM } = MAPS[name]);
+  ({ id, W, H, ROOMS, DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST } = MAPS[name]);
   cells = new Array(W * H).fill(null); free = new Uint8Array(W * H); from = new Int32Array(W * H);
   for (const [room, r] of Object.entries(ROOMS)) for (let z = r.at[1]; z <= r.at[3]; z++) for (let x = r.at[0]; x <= r.at[2]; x++) if (!(r.stair && x === STAIRS.x + 2 && (z % UP) - STAIRS.z > 1)) cells[z * W + x] = { room, high: r.high }; // a wall between the two flights
   for (const [x0, z0, x1, z1, room] of DOORS) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cells[z * W + x] = { room, high: DOOR_HIGH, door: true };
