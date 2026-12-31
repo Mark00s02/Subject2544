@@ -17,6 +17,7 @@
   <ul id="crew" hidden></ul>
   <div id="bag"></div>
   <article id="list" hidden></article>
+  <figure id="plan" hidden><canvas id="planPic"></canvas></figure>
   <p id="ghost" hidden></p>
   <i id="dot"></i>
   <p id="prompt"></p>
@@ -30,10 +31,12 @@
   <div class="tag">
     <h1>Subject <br>2544</h1>
     <p id="blurb">The toy that says what you say.</p>
-    <div id="solo"><div id="buttons"><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="restart" hidden>Start over</button><button id="setup">Settings</button></div></div>
+    <div id="solo"><div id="buttons"><label id="where">Building <select id="map" disabled></select></label><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="restart" hidden>Start over</button><button id="setup">Settings</button></div></div>
     <form id="settings" hidden>
       <label>Mouse speed <input id="sMouse" type="range" min="0.3" max="2.5" step="0.1"></label>
       <label>Volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
+      <label>Music <input id="sMusic" type="range" min="0" max="1.5" step="0.05"></label>
+      <label>Friends' voices <input id="sCalls" type="range" min="0" max="2" step="0.05"></label>
       <label>Brightness <input id="sBright" type="range" min="0.6" max="2" step="0.05"></label>
     </form>
     <div id="lobby" hidden>
@@ -46,15 +49,16 @@
       <div id="room" hidden>
         <p>Crew code <b id="code"></b> <button id="copy">Copy link</button></p>
         <ul id="crewList"></ul>
+        <div id="picks"><label>Building <select id="mapC"></select></label><label>Voices <select id="talk"><option value="near">only people close by</option><option value="all">everybody, everywhere</option></select></label></div>
         <button id="start">Go in</button><p id="waitHost"></p>
-        <button id="mic">Turn my microphone on</button><button id="leave">Leave</button>
+        <div class="row"><button id="mic">Turn my microphone on</button><button id="leave">Leave</button></div>
       </div>
       <p id="note" role="status"></p>
     </div>
   </div>
   <dl id="keys">
-    <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>run, and be heard</dd></div><div><dt>C or Ctrl</dt><dd>crouch, silent</dd></div>
-    <div><dt>E</dt><dd>use, read, hide</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>Tab</dt><dd>jobs and quota</dd></div><div><dt>V</dt><dd>microphone, with friends</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
+    <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>run, and be heard</dd></div><div><dt>C</dt><dd>crouch, silent</dd></div>
+    <div><dt>E</dt><dd>use, read, hide</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>M</dt><dd>floor plan</dd></div><div><dt>Tab</dt><dd>jobs and quota</dd></div><div><dt>V</dt><dd>microphone, with friends</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
   </dl>
 </section>
 

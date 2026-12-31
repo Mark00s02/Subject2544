@@ -5,12 +5,12 @@
 import * as M from './map.js';
 import * as G from './game.js';
 
-export const SEATS = 5, VERSION = 1;
+export const SEATS = 5, VERSION = 2;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
-export const net = { role: null, code: '', seat: 0, players: [], playing: false, peer: null };
-let conns = [], up = null, hooks = {}, lastSend = 0, heard = 0;
+export const net = { role: null, code: '', seat: 0, players: [], playing: false, peer: null, map: 'works', talk: 'near' }; // talk: 'near' voices come from where people stand, 'all' everybody hears everybody
+let conns = [], up = null, hooks = {}, lastSend = 0, heard = 0, ticked = 0;
 
 const loadPeer = () => (window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'node_modules/peerjs/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('Could not load the online part of the game.')); document.head.append(s); }));
 const explain = (e) => new Error({ 'peer-unavailable': 'No crew with that code. Check it with your friend, and that their game is still open.', network: 'Cannot reach the matchmaking server. Check your internet connection.', 'browser-incompatible': 'This browser cannot play online. Try Chrome, Edge or Firefox.' }[e?.type] || e?.message || 'The connection failed.');
@@ -21,10 +21,11 @@ export function leave() { const old = [...conns, up, net.peer]; up = null; conns
   Object.assign(net, { role: null, code: '', seat: 0, players: [], playing: false, peer: null }); }
 
 // A computer that crashes or loses its network never says goodbye, so silence counts as leaving. Hidden tabs are slow, so be patient.
+// In the crew room even more so: a slow computer can be busy with a new building for a while. And after being busy yourself, start counting afresh.
 if (typeof window !== 'undefined') setInterval(() => {
-  const now = performance.now();
-  if (net.role === 'host') { tell({ t: 'hi' }); for (const c of conns) if (now - c.heard > 20000) { c.gone(); c.close(); } }
-  else if (net.role === 'guest') { if (up?.open) up.send({ t: 'hi' }); if (now - heard > 20000) { leave(); hooks.lost(); } }
+  const now = performance.now(), busy = now - ticked > 5000, limit = net.playing ? 20000 : 60000; ticked = now; if (busy) { heard = now; for (const c of conns) c.heard = now; }
+  if (net.role === 'host') { tell({ t: 'hi' }); for (const c of conns) if (now - c.heard > limit) { c.gone(); c.close(); } }
+  else if (net.role === 'guest') { if (up?.open) up.send({ t: 'hi' }); if (now - heard > limit) { leave(); hooks.lost(); } }
 }, 2000);
 
 // ---------- what travels ----------
@@ -41,7 +42,7 @@ export function glide(g, dt) {
   const k = Math.min(1, dt * 14), go = (o) => { if (!o.net) return; const d = Math.atan2(Math.sin(o.net.yaw - o.yaw), Math.cos(o.net.yaw - o.yaw)); o.x += (o.net.x - o.x) * k; o.z += (o.net.z - o.z) * k; o.yaw += d * k; };
   for (const p of g.crew) if (p !== g.you) go(p); if (!g.host) { go(g.cat); g.dummies.forEach(go); }
 }
-const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out) });
+export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out) });
 export function setWorld(g, w) {
   const pen = M.world.penOpen !== !!w.power; g.crew = g.crew.filter((p) => p === g.you || w.seats.includes(p.seat)); for (const p of g.crew) p.out = !!w.out[w.seats.indexOf(p.seat)];
   Object.assign(g, { power: !!w.power, opening: !!w.opening, shutter: clamp(+w.shutter || 0, 0, 1), over: w.over === 'out' ? 'out' : null, deaths: +w.deaths || 0 }); g.tapes.forEach((t, i) => { t.got = !!w.tapes[i]; });
@@ -58,7 +59,9 @@ function snapshot(g, d) {
 }
 
 // ---------- the crew room ----------
-function shareLobby() { net.players.sort((a, b) => a.seat - b.seat); for (const c of conns) send(c, { t: 'lobby', you: c.seat, players: net.players, playing: net.playing }); hooks.lobby(); }
+function shareLobby() { net.players.sort((a, b) => a.seat - b.seat); for (const c of conns) send(c, { t: 'lobby', you: c.seat, players: net.players, playing: net.playing, map: net.map, talk: net.talk }); hooks.lobby(); }
+// What the host picks for everybody
+export function choose(o) { Object.assign(net, o); shareLobby(); }
 export async function host(name, h) {
   leave(); hooks = h; await loadPeer(); net.code = newCode(); const peer = net.peer = await open(ID(net.code)); Object.assign(net, { role: 'host', players: [{ seat: 0, name: cleanName(name), id: peer.id }] });
   peer.on('connection', (c) => {
@@ -77,7 +80,8 @@ function fromGuest(c, d) {
     c.seat = seat; conns.push(c); net.players.push({ seat, name, id: c.peer }); return shareLobby();
   }
   const g = hooks.game(), p = net.playing && g?.coop && c.seat !== undefined && G.who(g, c.seat); if (!p) return;
-  if (d.t === 'me' && !p.down && !p.out && d.s?.[8] === p.lives) { const was = p.hide; if (unpack(p, d.s) && p.hide && !was) G.hid(g, p); }
+  if (d.t === 'ready') send(c, { t: 'ev', list: [], w: world(g) });
+  else if (d.t === 'me' && !p.down && !p.out && d.s?.[8] === p.lives) { const was = p.hide; if (unpack(p, d.s) && p.hide && !was) G.hid(g, p); }
   else if (d.t === 'do' && typeof d.k === 'string') { if (p.net) Object.assign(p, p.net); G.act(g, p.seat, d.k, d.i); }
 }
 export async function join(code, name, h) {
@@ -92,12 +96,14 @@ export async function join(code, name, h) {
   });
 }
 function fromHost(d) {
-  if (d?.t === 'lobby' && Array.isArray(d.players)) { Object.assign(net, { seat: d.you, playing: !!d.playing, players: d.players.filter((p) => int(p?.seat, SEATS)).map((p) => ({ seat: p.seat, name: cleanName(p.name), id: String(p.id) })) }); hooks.lobby(); }
+  if (d?.t === 'lobby' && Array.isArray(d.players)) { Object.assign(net, { seat: d.you, playing: !!d.playing, map: Object.hasOwn(M.MAPS, d.map) ? d.map : 'works', talk: d.talk === 'all' ? 'all' : 'near', players: d.players.filter((p) => int(p?.seat, SEATS)).map((p) => ({ seat: p.seat, name: cleanName(p.name), id: String(p.id) })) }); hooks.lobby(); }
   else if (d?.t === 'start' && num(d.seed)) hooks.start(d.seed);
   const g = hooks.game(); if (!g?.coop || g.host) return;
   if (d?.t === 's') snapshot(g, d); else if (d?.t === 'ev' && Array.isArray(d.list)) { setWorld(g, d.w); g.events.push(...d.list.filter((e) => typeof e?.type === 'string')); }
 }
 export function start() { const seed = crypto.getRandomValues(new Uint32Array(1))[0]; net.playing = true; shareLobby(); tell({ t: 'start', seed }); hooks.start(seed); }
+// A guest has built the building and wants to know what already happened
+export const ready = () => { if (up?.open) up.send({ t: 'ready' }); };
 export function over() { if (net.role === 'host' && net.playing) { net.playing = false; shareLobby(); } }
 
 // ---------- while playing ----------

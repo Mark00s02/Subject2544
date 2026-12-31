@@ -1,6 +1,7 @@
 // Printed things. The pictures are old public-domain ones, only the lettering on door signs and the chalkboard is set here.
 import * as THREE from 'three';
 
+export const INK_DARK = ['#8f6a08', '#1f4a6e', '#4d514f', '#33562a', '#43305e']; // the crew's colours, dark enough for paper
 const loader = new THREE.TextureLoader();
 const picture = (name) => { const t = loader.load(`assets/art/${name}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 export const posters = () => [1, 2, 3, 4].map((n) => picture(`poster${n}`));

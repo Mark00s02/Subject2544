@@ -105,20 +105,20 @@ export async function loadCreatures(scene) {
 
   // ---- dummies ----
   dg.scene.traverse((m) => { if (m.isMesh) m.geometry.computeVertexNormals(); });
-  const dummies = M.DUMMIES.map(([x, z], i) => {
+  const dummies = Array.from({ length: Math.max(...Object.values(M.MAPS).map((m) => m.DUMMIES.length)) }, (_, i) => {
     const o = cloneRig(dg.scene), b = { value: new V() }, mix = new THREE.AnimationMixer(o);
     o.traverse((m) => { if (m.isMesh) { const joint = /Joint/.test(m.material.name); m.material = lit(new THREE.MeshStandardMaterial({ color: joint ? '#2b2622' : ['#75664d', '#65563f', '#7d705a'][i % 3], roughness: joint ? 0.8 : 0.42 }), b); m.castShadow = true; m.frustumCulled = false; } });
     const a = mix.clipAction(dg.animations.find((c) => c.name === 'Zombie_Walk_Fwd_Loop')); a.play(); mix.setTime(i * 0.37);
-    if (i % 2) o.scale.set(0.96, 1.06, 0.96); o.position.set(x, 0, z); scene.add(o);
+    if (i % 2) o.scale.set(0.96, 1.06, 0.96); scene.add(o);
     return { o, mix, own: b };
   });
 
   // ---- 2543, who does not move ----
-  const other = og.scene, ob = { value: new V(...lightAt(M.OTHER.x, 1, M.OTHER.z)) }, om = new THREE.AnimationMixer(other);
+  const other = og.scene, ob = { value: new V() }, om = new THREE.AnimationMixer(other);
   other.traverse((m) => { if (m.isMesh) { m.material = lit(new THREE.MeshStandardMaterial({ map: m.material.map, roughness: 0.55 }), ob); m.castShadow = true; m.frustumCulled = false; } });
   om.clipAction(og.animations[0]).play(); om.setTime(0.1); other.scale.multiplyScalar(0.33); other.updateMatrixWorld(true);
   const bb = new THREE.Box3(); other.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); bb.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
-  const holder = new THREE.Group(); holder.add(other); other.position.y -= bb.min.y; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; scene.add(holder);
+  const holder = new THREE.Group(); holder.add(other); other.position.y -= bb.min.y; scene.add(holder);
   // ---- the crew: one hazard suit, five colours ----
   const cloth = await new THREE.TextureLoader().loadAsync('assets/tex/coverall_n.webp'); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(2.2, 2.2); cloth.anisotropy = 4;
   const beam = glint(), crew = SUITS.map((color, i) => {
@@ -135,5 +135,5 @@ export async function loadCreatures(scene) {
       name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, INK[i]); tag.material.needsUpdate = true; },
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
   });
-  return { cat, dummies, crew, other: { mix: om, o: holder } };
+  return { cat, dummies, crew, other: { mix: om, o: holder, home() { holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
 }
