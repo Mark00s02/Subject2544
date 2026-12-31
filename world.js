@@ -51,6 +51,7 @@ function rooms(scene) {
   const flat = { at: (x, y, z) => [x / 2, -z / 2] };
   for (let z = 0; z < M.H; z++) for (let x = 0; x < M.W; x++) {
     const c = M.cell(x, z); if (!c) continue;
+    if (M.ROOMS[c.room].stair && !c.door) { stairCell(c, x, z); continue; }
     get(c.room, 'floor').add(new V(x, 0, z + 1), new V(1, 0, 0), new V(0, 0, -1), new V(0, 1, 0), 2, 2, flat, floorTone);
     get(c.room, 'ceil').add(new V(x, c.high, z), new V(1, 0, 0), new V(0, 0, 1), new V(0, -1, 0), 2, 2, flat, (a, b, d) => floorTone(a, b, d).map((k) => k * 0.8));
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -62,13 +63,28 @@ function rooms(scene) {
       wallPiece(c, x, z, dx, dz, from, c.high);
     }
   }
-  function wallPiece(c, x, z, dx, dz, y0, y1) {
+  // The stairwell is built twice, once per floor, so that both floors can stay flat
+  function stairCell(c, x, z) {
+    const S = M.STAIRS, up = M.level(z), base = -up * M.RISE, east = x > S.x + 2, v = z - up * M.UP - S.z, foot = base + (v < 2 ? M.RISE / 2 : east ? 0 : M.RISE), X = new V(1, 0, 0);
+    get(c.room, 'ceil').add(new V(x, c.high, z), X, new V(0, 0, 1), new V(0, -1, 0), 1, 1, flat, floorTone);
+    if (v < 2 || v > 5) get(c.room, 'floor').add(new V(x, foot, z + 1), X, new V(0, 0, -1), new V(0, 1, 0), 2, 2, flat, floorTone);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const o = M.cell(x + dx, z + dz); if (o && !o.door) continue; wallPiece(c, x, z, dx, dz, o ? M.DOOR_HIGH : base, c.high, base);
+      if (!o && M.cell(x + dx, M.over(z, up ? 0 : M.UP) + dz)?.door) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, M.DOOR_HIGH), new THREE.MeshBasicMaterial({ color: '#000' })); m.position.set(x + 0.5 + dx * 0.49, foot + M.DOOR_HIGH / 2, z + 0.5 + dz * 0.49); m.rotation.y = Math.atan2(-dx, -dz); m.userData.room = c.room; scene.add(m); } // the doorway of the other floor: dark from here
+    }
+  }
+  for (const k of M.STAIRS ? ['stair', 'stairUp'] : []) for (const east of [true, false]) for (let i = 0; i < 10; i++) {
+    const S = M.STAIRS, up = k === 'stairUp', base = up ? -M.RISE : 0, d = east ? -1 : 1, x = S.x + (east ? 3 : 0), z = S.z + (up ? M.UP : 0) + (east ? 6 - i * 0.4 : 2 + i * 0.4), rise = M.RISE / 20, y = base + (east ? 0 : M.RISE / 2) + i * rise, X = new V(2, 0, 0), tone = () => [0.95, 0.95, 0.95];
+    get(k, 'floor').add(new V(x, y + rise, east ? z : z + 0.4), X, new V(0, 0, -0.4), new V(0, 1, 0), 4, 1, flat, (px, py, pz) => { const q = Math.abs(pz - z) < 0.01 ? 1 : 0.7; return [q, q, q]; });
+    get(k, 'floor').add(new V(east ? x : x + 2, y, z), new V(east ? 2 : -2, 0, 0), new V(0, rise, 0), new V(0, 0, -d), 4, 1, { at: (px, py) => [px / 2, py / 2] }, () => [0.6, 0.6, 0.6]);
+  }
+  function wallPiece(c, x, z, dx, dz, y0, y1, base = 0) {
     const n = new V(-dx, 0, -dz), a = new V(-n.z, 0, n.x).multiplyScalar(-1); // left to right as seen from inside
     const cx = x + 0.5 + dx * 0.5, cz = z + 0.5 + dz * 0.5, o = new V(cx - a.x / 2, y0, cz - a.z / 2);
-    const L = look[c.room], levels = [0, 0.12, 0.5, 1.099, 1.101, 1.7, 2.3, c.high - 0.25, c.high].filter((y) => y > y0 && y < y1);
+    const L = look[c.room], levels = [0, 0.12, 0.5, 1.099, 1.101, 1.7, 2.3, c.high - base - 0.25].map((y) => y + base).filter((y) => y > y0 && y < y1);
     const rows = [y0, ...levels, y1].map((y) => (y - y0) / (y1 - y0));
-    get(c.room, 'wall').add(o, a, new V(0, y1 - y0, 0), n, 2, rows.length - 1, { rows, at: (px, y, pz) => [(dx ? pz : px) / 2.4, y / 2.4] },
-      (px, y) => { const k = (y < 0.06 ? 0.45 : y < 0.3 ? 0.75 : 1) * (y > c.high - 0.05 ? 0.62 : 1), q = y < 1.1 ? L.dado : L.top; return [q.r * k, q.g * k, q.b * k]; });
+    get(c.room, 'wall').add(o, a, new V(0, y1 - y0, 0), n, 2, rows.length - 1, { rows, at: (px, y, pz) => [(dx ? pz % M.UP : px) / 2.4, (y - base) / 2.4] },
+      (px, y) => { const k0 = y > c.high - 0.05 ? 0.62 : 1; y -= base; const k = (y < 0.06 ? 0.45 : y < 0.3 ? 0.75 : 1) * k0, q = y < 1.1 ? L.dado : L.top; return [q.r * k, q.g * k, q.b * k]; });
   }
   for (const [id, s] of Object.entries(sets)) {
     const r = M.ROOMS[id];
@@ -77,9 +93,11 @@ function rooms(scene) {
 }
 
 // ---------- furniture ----------
-export async function loadProps() {
-  const loader = new GLTFLoader(), out = {};
-  const ids = [...new Set([...M.PROPS, ...M.FAKES].map((p) => p.id).concat('security_camera_01', 'wall_clock', 'fire_alarm', 'hanging_picture_frame_01', 'vintage_flashlight', 'industrial_wall_lamp', Object.keys(KINDS)))];
+const loader = new GLTFLoader(), out = {};
+// The models of one building. What an earlier one already used is not fetched again
+export async function loadProps(id) {
+  const { PROPS, FAKES } = M.MAPS[id];
+  const ids = [...new Set([...PROPS, ...FAKES].map((p) => p.id).concat('painted_wooden_chair_01', 'round_wooden_table_01', 'tea_set_01', 'Shelf_01', 'portable_cassette_player', 'security_camera_01', 'wall_clock', 'fire_alarm', 'industrial_wall_lamp', Object.keys(KINDS)))].filter((id) => !out[id]);
   await Promise.all(ids.map(async (id) => {
     const g = await loader.loadAsync(`assets/props/${id}.glb`); g.scene.updateMatrixWorld(true);
     const parts = []; g.scene.traverse((m) => { if (m.isMesh) parts.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material }); });
@@ -87,6 +105,8 @@ export async function loadProps() {
     out[id] = parts;
   }));
   // pieces cut from downloaded models: tube lamp, shutter, intercom, chain, padlock, keys, door
+  if (out.sheet) return out;
+  await Promise.all(['Chango', 'Barlow', 'Reenie'].map((f) => document.fonts.load(`20px ${f}`)));
   const f = await loader.loadAsync('assets/props/fittings.glb'); f.scene.updateMatrixWorld(true);
   for (const o of f.scene.children) { out[o.name] = []; o.traverse((m) => { if (m.isMesh) out[o.name].push({ geo: m.geometry, mat: m.material }); }); }
   return out;
@@ -97,7 +117,7 @@ function furniture(scene, props, glow) {
   const wall = (l) => [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([x, z]) => !M.roomAt(l.x + x * 0.3, l.z + z * 0.3)) || [0, -1]; // over a doorway: the wall to the north
   const lamp = (l) => { if (l.kind !== 'e') return { id: 'tube', x: l.x, z: l.z, y: l.y + 0.05, glow: l.kind }; const [dx, dz] = wall(l); return { id: 'industrial_wall_lamp', x: dx ? Math.round(l.x) : l.x, z: dz ? Math.round(l.z) : l.z, y: l.y, turn: Math.atan2(-dx, -dz) * 180 / Math.PI, glow: 'e' }; };
   const extra = [
-    { id: 'wall_clock', x: 23, z: 29.05, y: 2.75, s: 1.2 }, { id: 'wall_clock', x: 7.5, z: 31.95, y: 2.5, turn: 180, s: 1.2 }, { id: 'fire_alarm', x: 12.98, z: 21.4, y: 1.5, turn: 90 }, { id: 'fire_alarm', x: 32.97, z: 17.8, y: 1.5, turn: -90 },
+    ...M.CLOCKS.map((c) => ({ id: 'wall_clock', s: 1.2, ...c })), ...M.ALARMS.map((a) => ({ id: 'fire_alarm', y: 1.5, ...a })),
     ...M.LAMPS.map(lamp),
     ...M.CAMS.map((c) => ({ id: 'security_camera_01', x: c.x, z: c.z, y: c.y - 0.1, turn: Math.atan2(c.to[0] - c.x, c.to[2] - c.z) * 180 / Math.PI })),
   ];
@@ -136,9 +156,10 @@ export function blobs(list) {
 // ---------- fittings ----------
 // fog with a lamp somewhere in it
 const fog = (w, h, y0, k) => { const g = new THREE.PlaneGeometry(w, h, 12, 12), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const v = k * (0.16 + 0.84 * Math.exp(-(((p.getX(i) + 0.35) / (w * 0.34)) ** 2) - (((p.getY(i) - y0) / (h * 0.42)) ** 2))); c.push(v * 0.5, v * 0.62, v * 0.7); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); };
-export async function build(scene, props) {
-  await Promise.all(['Chango', 'Barlow', 'Reenie'].map((f) => document.fonts.load(`20px ${f}`)));
-  const W = { glow: { e: new THREE.MeshBasicMaterial({ map: props.industrial_wall_lamp.find((p) => /glass/.test(p.mat.name)).mat.map }), m: new THREE.MeshBasicMaterial(), f: new THREE.MeshBasicMaterial() } };
+// Builds the current building into one group. `gone` takes it away again, off the graphics card too. What the next one shares is sent anew
+export function build(world, props) {
+  const scene = new THREE.Group(); world.add(scene);
+  const W = { root: scene, gone() { world.remove(scene); scene.traverse((m) => { m.geometry?.dispose(); m.dispose?.(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) m.material?.[k]?.dispose(); }); }, glow: { e: new THREE.MeshBasicMaterial({ map: props.industrial_wall_lamp.find((p) => /glass/.test(p.mat.name)).mat.map }), m: new THREE.MeshBasicMaterial(), f: new THREE.MeshBasicMaterial() } };
   rooms(scene); furniture(scene, props, W.glow);
   const box = (w, h, d, x, y, z, mat, turn = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   const own = (x, y, z) => ({ value: new V(...lightAt(x, y, z)) });
@@ -160,7 +181,7 @@ export async function build(scene, props) {
       across ? box(2, 0.1, 0.1, cx, h - 0.05, cz + off, mat) : box(0.1, 0.1, 2, cx + off, h - 0.05, cz, mat);
       const bx = across ? cx : cx + e * (deep / 2 + 0.3), bz = across ? cz + e * (deep / 2 + 0.3) : cz;
       const here = M.roomAt(bx, bz), leads = M.roomAt(across ? cx : cx - e * (deep / 2 + 0.3), across ? cz - e * (deep / 2 + 0.3) : cz);
-      if (leads && ['north', 'south', 'east', 'west', 'lobby', 'hall'].includes(here) && !['north', 'south', 'east', 'west'].includes(leads) && M.ROOMS[here].high > 2.7) {
+      if (leads && (M.ROOMS[here]?.way || here === 'lobby' || here === 'hall') && !M.ROOMS[leads].way) {
         const t = names[leads] ||= art.sign(M.ROOMS[leads].name);
         const s = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.225), std({ map: t, roughness: 0.7 }, bx, 2.5, bz));
         s.position.set(across ? cx : cx + e * (deep / 2 + 0.06), h + 0.14, across ? cz + e * (deep / 2 + 0.06) : cz); s.rotation.y = across ? (e > 0 ? 0 : Math.PI) : e * Math.PI / 2; scene.add(s);
@@ -169,18 +190,19 @@ export async function build(scene, props) {
   }
 
   // front doors, chained
-  W.doors = [-1, 1].map((k) => { const h = new THREE.Group(); h.position.set(23 + k * 1.501, 0, 35.96); for (const n of [0.375, 1.125]) { const d = fit('door', 23, 1.4, 35.5, 0, { ...worn, color: '#a8604a' }); d.position.set(-k * n, 0, 0); h.add(d); } scene.add(h); return h; });
-  W.haze = fog(3, 2.5, 0.35, 0.75); W.haze.position.set(23, 1.25, 35.99); W.haze.rotation.y = Math.PI; W.haze.visible = false; scene.add(W.haze);
-  W.chain = new THREE.Group(); W.chain.add(fit('chain', 23, 1.27, 35.87, Math.PI, steel), fit('chain', 23, 1.12, 35.86, Math.PI, steel), fit('padlock', 23, 0.94, 35.85, Math.PI, steel)); scene.add(W.chain);
+  const fx = M.START.x;
+  W.doors = [-1, 1].map((k) => { const h = new THREE.Group(); h.position.set(fx + k * 1.501, 0, 35.96); for (const n of [0.375, 1.125]) { const d = fit('door', fx, 1.4, 35.5, 0, { ...worn, color: '#a8604a' }); d.position.set(-k * n, 0, 0); h.add(d); } scene.add(h); return h; });
+  W.haze = fog(3, 2.5, 0.35, 0.75); W.haze.position.set(fx, 1.25, 35.99); W.haze.rotation.y = Math.PI; W.haze.visible = false; scene.add(W.haze);
+  W.chain = new THREE.Group(); W.chain.add(fit('chain', fx, 1.27, 35.87, Math.PI, steel), fit('chain', fx, 1.12, 35.86, Math.PI, steel), fit('padlock', fx, 0.94, 35.85, Math.PI, steel)); scene.add(W.chain);
 
   // roller shutter: the sheet runs behind the wall above the opening
   for (const p of [...props.sheet, ...props.rails]) p.mat.color.set('#8f8373');
   W.shutter = fit('sheet', M.EXIT.x, 1.5, M.EXIT.z - 0.05); fit('rails', M.EXIT.x, 0, M.EXIT.z + 0.01);
-  const night = fog(5, 3.4, 0.2, 0.7); night.position.set(41.5, 1.6, -0.3); scene.add(night);
+  const night = fog(5, 3.4, 0.2, 0.7); night.position.set(M.EXIT.x, 1.6, -0.3); scene.add(night);
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); yard.position.set(M.EXIT.x, -0.002, -2.5); scene.add(yard);
   // the outside wall, only ever seen in the ending
   const brick = new THREE.MeshStandardMaterial({ map: tex('damaged_plaster', 'd'), normalMap: tex('damaged_plaster', 'n'), roughness: 1 });
-  box(6, 6, 0.1, 37, 3, 1.9, brick); box(6, 6, 0.1, 46, 3, 1.9, brick); box(3, 3, 0.1, 41.5, 4.5, 1.9, brick);
+  for (const k of [-4.5, 4.5]) box(6, 6, 0.1, M.EXIT.x + k, 3, 1.9, brick); box(3, 3, 0.1, M.EXIT.x, 4.5, 1.9, brick);
 
   // intercom
   fit('intercom', M.INTERCOM.x, M.INTERCOM.y, M.INTERCOM.z, -Math.PI / 2);
@@ -189,27 +211,27 @@ export async function build(scene, props) {
   // the pen
   const gm = new THREE.MeshStandardMaterial({ color: '#24312e', transparent: true, opacity: 0.2, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
   const G = M.GLASS, pane = (w, x, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.7), gm); m.position.set(x, 1.5, z); m.rotation.y = turn; m.renderOrder = 3; scene.add(m); return m; };
-  pane(G.z1 - G.z0, G.x, (G.z0 + G.z1) / 2, Math.PI / 2); W.pen = [pane(G.x - 26, (G.x + 26) / 2, G.z1, 0)];
-  const bar = std({ color: '#5d6660', map: tex('rusty_metal_sheet', 'd'), normalMap: tex('rusty_metal_sheet', 'n'), roughness: 0.5, metalness: 0.4 }, 31, 1.5, 6);
+  pane(G.z1 - G.z0, G.x, (G.z0 + G.z1) / 2, Math.PI / 2); W.pen = [pane(G.x - G.x0, (G.x + G.x0) / 2, G.z1, 0)];
+  const bar = std({ color: '#5d6660', map: tex('rusty_metal_sheet', 'd'), normalMap: tex('rusty_metal_sheet', 'n'), roughness: 0.5, metalness: 0.4 }, G.x - 0.5, 1.5, 6);
   for (const z of [G.z0 + 0.04, (G.z0 + G.z1) / 2, G.z1]) box(0.09, 3.2, 0.09, G.x, 1.6, z, bar);
-  box(0.09, 0.16, G.z1 - G.z0, G.x, 0.08, (G.z0 + G.z1) / 2, bar); box(G.x - 26, 0.09, 0.09, (G.x + 26) / 2, 2.9, G.z1, bar); for (const x of [26.05, 28.75]) W.pen.push(box(0.07, 2.9, 0.07, x, 1.45, G.z1, bar));
+  box(0.09, 0.16, G.z1 - G.z0, G.x, 0.08, (G.z0 + G.z1) / 2, bar); box(G.x - G.x0, 0.09, 0.09, (G.x + G.x0) / 2, 2.9, G.z1, bar); for (const x of [G.x0 + 0.05, G.x0 + 2.75]) W.pen.push(box(0.07, 2.9, 0.07, x, 1.45, G.z1, bar));
 
   // pictures. x, z, turn, which, width
   const P = art.posters(), ratio = [1, 587 / 468, 574 / 432, 1178 / 948];
-  for (const [x, z, turn, i, w, y = 1.75] of [[17.04, 33.6, 90, 0, 0.85], [20.2, 29.04, 0, 3, 1.1], [28.96, 32.4, -90, 1, 0.85], [15.04 - 0.02, 21.6, -90 + 180 - 180, 2, 0.95], [13.04, 14.4, 90, 0, 0.7], [30.96 + 0.08, 24.2, 90, 1, 0.75], [32.96, 13.6, -90, 2, 0.95], [2.04, 24.2, 90, 2, 1], [11.96, 23.6, -90, 0, 0.75], [34.04, 29.4, 90, 1, 0.8], [43.96, 28.4, -90, 0, 0.85], [24.6, 27.96, 180, 2, 1], [20, 26.04, 0, 1, 0.75], [38, 11.96, 180, 3, 1.1], [15.6, 10.04, 0, 0, 0.75], [31.04, 35.4, 90, 3, 0.8, 1.6]]) {
+  for (const [x, z, turn, i, w, y = 1.75] of M.PICS) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * ratio[i]), std({ map: P[i], color: '#cbbb98', roughness: 0.75 }, x + Math.sin(turn * Math.PI / 180) * 0.2, y, z + Math.cos(turn * Math.PI / 180) * 0.2));
     m.position.set(x, y, z); m.rotation.set(0, turn * Math.PI / 180, (x * 7 + z * 3) % 1 * 0.05 - 0.025, 'YXZ'); m.receiveShadow = true; scene.add(m);
   }
   const wallCats = art.mural();
   const mural = (x, y, z, turn, w) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 314 / 878), std({ map: wallCats, color: '#ead9ae', transparent: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }, x + Math.sin(turn) * 0.3, y, z + Math.cos(turn) * 0.3)); m.position.set(x, y, z); m.rotation.y = turn; scene.add(m); };
-  mural(26.8, 2.7, 14.02, 0, 5.4); mural(41.4 - 3.4, 2.1, 31.98, Math.PI, 4.2);
+  for (const [x, z, y, turn, w] of M.MURALS) mural(x, y, z, turn * Math.PI / 180, w);
 
   const ch = art.chalk();
   for (const q of M.PROPS.filter((p) => p.id === 'standing_chalkboard_01')) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.95), std({ map: ch, transparent: true, roughness: 1 }, q.x, 1, q.z)); const a = q.turn * Math.PI / 180; m.position.set(q.x + Math.sin(a) * 0.2, 0.92, q.z + Math.cos(a) * 0.2); m.rotation.set(-0.22, a, 0, 'YXZ'); scene.add(m); }
 
   // notes and tapes
   const nt = art.note();
-  W.notes = M.NOTES.map((n) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.308).rotateX(-Math.PI / 2), std({ map: nt, roughness: 0.9 }, n.x, n.y + 0.3, n.z)); m.position.set(n.x, n.y + 0.012, n.z); m.rotation.y = n.turn * Math.PI / 180; scene.add(m); return m; });
+  for (const n of M.NOTES) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.308).rotateX(-Math.PI / 2), std({ map: nt, roughness: 0.9 }, n.x, n.y + 0.3, n.z)); m.position.set(n.x, n.y + 0.012, n.z); m.rotation.y = n.turn * Math.PI / 180; scene.add(m); }
   W.tapeMat = new THREE.MeshBasicMaterial({ color: '#ff5a2a' });
   W.makeTape = (t) => {
     const g = new THREE.Group(); for (const p of props.portable_cassette_player) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), own(t.x, t.y + 0.3, t.z))); m.castShadow = true; g.add(m); }
@@ -236,11 +258,12 @@ export async function build(scene, props) {
   // everything else fixed belongs to the room it is in
   const by = {}; for (const m of scene.children) { if (!m.isMesh) continue; const r = m.userData.room || (m.isInstancedMesh ? null : M.roomAt(m.position.x, m.position.z)); if (r) (by[r] ||= []).push(m); }
   for (const p of W.pen) by.lab.splice(by.lab.indexOf(p), 1);
-  // draw only the rooms you can see into: look around in a full circle
+  // Draw only the rooms you can look into from here: rays across the plan, inside the camera's view. half: how far to
+  // each side of `yaw` the picture reaches, in radians. Math.PI = look all round
   W.seen = new Set(Object.keys(M.ROOMS));
-  W.cull = (x, z) => {
-    const seen = new Set([M.roomAt(x, z)]);
-    for (let i = 0; i < 540; i++) { const a = i / 540 * Math.PI * 2, dx = Math.sin(a) * 0.3, dz = Math.cos(a) * 0.3; let px = x, pz = z; for (let k = 0; k < 130; k++) { px += dx; pz += dz; const r = M.roomAt(px, pz); if (!r) break; seen.add(r); } }
+  W.cull = (x, z, yaw = 0, half = Math.PI) => {
+    const seen = new Set([M.roomAt(x, z)]), n = Math.ceil(half * 172);
+    for (let i = 0; i <= n; i++) { const a = yaw + half * (2 * i / n - 1), dx = -Math.sin(a) * 0.3, dz = -Math.cos(a) * 0.3; let px = x, pz = z; for (let k = 0; k < 130; k++) { px += dx; pz += dz; const r = M.roomAt(px, pz); if (!r) break; seen.add(r); } }
     for (const [r, list] of Object.entries(by)) { const on = seen.has(r); if (on !== W.seen.has(r)) for (const m of list) m.visible = on; }
     W.seen = seen;
   };

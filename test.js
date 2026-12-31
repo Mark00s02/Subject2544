@@ -6,10 +6,16 @@ import * as G from './game.js';
 import { SIZE } from './sizes.js';
 import { SCENES } from './scenes.js';
 import * as L from './loot.js';
+import * as N from './net.js';
+
+const from = (y, [x, z]) => ({ x, z: Math.abs(z - y.z) > M.UP / 2 ? M.over(z, y.z) : z }), gap = (y, w) => { const q = from(y, w); return Math.hypot(q.x - y.x, q.z - y.z); }; // the next step can lie across the landing
 
 const { seeded } = G;
 const face = (y, o) => { y.yaw = Math.atan2(-(o.x - y.x), -(o.z - y.z)); };
 
+for (const id of Object.keys(M.MAPS)) { M.load(id); console.log(`--- ${id}`); building(); }
+M.load('works');
+function building() {
 // Every model exists
 for (const q of [...M.PROPS, ...M.FAKES]) { assert(SIZE[q.id], q.id); assert(fs.existsSync(`assets/props/${q.id}.glb`), q.id); }
 // Nothing stands inside a wall
@@ -29,16 +35,20 @@ for (const q of [...M.PROPS, ...M.FAKES]) assert(M.roomAt(q.x, q.z), `${q.id} at
     }
     assert(ok, `cannot use ${label}`);
   };
+  assert(M.SPOTS.length >= 9 + 5 * 3 && M.TAPE_SPOTS.length > 4 && M.DUMMIES.length > 4); assert.equal(new Set(M.TAPE_SPOTS.map((t) => t.room)).size, M.TAPE_SPOTS.length); assert(/letter|front desk/.test(M.NOTES[0].title), 'the letter comes first');
+  for (const [k, r] of Object.entries(M.ROOMS)) assert(M.CAMS.some((c) => M.roomAt(c.x, c.z) === k) || ['security', 'stairUp', 'lobby'].includes(k), `no camera in ${k}`);
+  for (const c of M.CAMS) { const k = M.roomAt(c.x, c.z); assert(k, `camera ${c.name} is in a wall`); }
+  assert(M.HIDES.filter((h) => M.roomAt(h.x, h.z) === 'bay').length >= 2, 'nowhere to hide in the bay');
   M.NOTES.forEach((n) => reach(n, 'note', `note "${n.title}"`));
   M.HIDES.forEach((h, i) => reach(h, 'hide', `cabinet ${i} at ${h.x},${h.z}`));
   reach(M.FUSE, 'fuse', 'fuse box'); reach(M.DESK, 'cams', 'cameras'); reach(M.INTERCOM, 'intercom', 'intercom');
   for (const s of M.TAPE_SPOTS) { g.tapes = [{ ...s, got: false }]; reach(s, 'tape', `tape in ${s.room}`); }
   g.tapes = []; M.world.penOpen = true; M.buildPaths(); // one lies in its pen
-  for (const [i, [x, z]] of L.SPOTS.entries()) { g.loot = [{ kind: 'jug_01', x, z, at: 'here' }]; reach({ x, z }, 'take', `valuable ${i} at ${x},${z}`); }
+  for (const [i, [x, z]] of M.SPOTS.entries()) { g.loot = [{ kind: 'jug_01', x, z, at: 'here' }]; reach({ x, z }, 'take', `valuable ${i} at ${x},${z}`); }
   g.loot = [{ kind: 'jug_01', x: 0, z: 0, at: 0 }]; reach(M.CRATE, 'drop', 'sale crate'); M.world.penOpen = false; M.buildPaths();
-  for (const [x, z, y] of L.SPOTS) for (const o of [...M.TAPE_SPOTS, ...M.NOTES]) assert(Math.hypot(o.x - x, o.z - z) > 0.3, `a valuable lies in the same place as something else: ${x},${z},${y}`);
+  for (const [x, z, y] of M.SPOTS) for (const o of [...M.TAPE_SPOTS, ...M.NOTES]) assert(Math.hypot(o.x - x, o.z - z) > 0.3, `a valuable lies in the same place as something else: ${x},${z},${y}`);
   for (const k of Object.keys(L.KINDS)) assert(SIZE[k] && fs.existsSync(`assets/props/${k}.glb`), k);
-  for (const r of Object.keys(M.ROOMS)) if (r !== 'lab') { // the middle of the lab is glass
+  for (const r of Object.keys(M.ROOMS)) if (r !== 'lab' && !M.ROOMS[r].stair) { // the middle of the lab is glass, the middle of the stairs a wall
     const a = M.ROOMS[r].at; assert(M.path(M.START.x, M.START.z, (a[0] + a[2] + 1) / 2, (a[1] + a[3] + 1) / 2), r); }
   M.world.penOpen = true; M.buildPaths();
   for (const f of M.FAKES) assert(M.path(f.x, f.z, M.START.x, M.START.z), `2544 gets stuck as ${f.id} at ${f.x},${f.z}`);
@@ -57,19 +67,19 @@ for (const q of [...M.PROPS, ...M.FAKES]) assert(M.roomAt(q.x, q.z), `${q.id} at
 function play(seed, { careful }) {
   const g = G.newGame(seeded(seed)), y = g.you, dt = 1 / 30;
   let way = null, goal = null, ticks = 0, stuck = 0, burst = 0, opened = 0;
-  const next = () => !g.power ? M.FUSE : G.tapesLeft(g) ? g.tapes.find((t) => !t.got) : !g.opening ? M.INTERCOM : { x: 41.5, z: 1 };
+  const next = () => !g.power ? M.FUSE : G.tapesLeft(g) ? g.tapes.find((t) => !t.got) : !g.opening ? M.INTERCOM : { x: M.EXIT.x, z: 1 };
   while (g.over !== 'out' && ticks++ < 30 * 900) {
     if (g.over === 'dead') { G.retry(g); way = null; }
     if (!careful) { g.cat.mode = 'pen'; for (const d of g.dummies) d.rest = 9; }
     const o = next();
     if (o !== goal || !way || ticks % 15 === 0) { goal = o; way = M.path(y.x, y.z, o.x, o.z) || []; }
-    while (way.length && Math.hypot(way[0][0] - y.x, way[0][1] - y.z) < 0.4) way.shift();
-    const to = way.length ? { x: way[0][0], z: way[0][1] } : o;
+    while (way.length && gap(y, way[0]) < 0.4) way.shift();
+    const to = way.length ? from(y, way[0]) : o;
     face(y, to);
-    if (g.opening && g.shutter === 1 && y.z < 4) face(y, { x: 41.5, z: 0 });
+    if (g.opening && g.shutter === 1 && y.z < 4) face(y, { x: M.EXIT.x, z: 0 });
     if (Math.hypot(o.x - y.x, o.z - y.z) < 1.7 && !g.opening) { face(y, o); const t = G.target(g); if (t && ['fuse', 'tape', 'intercom'].includes(t.kind)) { if (G.use(g) === 'intercom') opened++; way = null; } }
-    if (g.opening && !y.hide && g.shutter < 1) { // wait it out in the Observation cabinet
-      const h = M.HIDES.find((h) => h.x > 36 && h.z < 9); way = M.path(y.x, y.z, h.outX, h.outZ) || []; if (Math.hypot(h.outX - y.x, h.outZ - y.z) < 0.9) { face(y, h); G.use(g); } else face(y, way.length ? { x: way[0][0], z: way[0][1] } : { x: h.outX, z: h.outZ });
+    if (g.opening && !y.hide && g.shutter < 1) { // wait it out in the cabinet by the intercom
+      const h = M.HIDES.find((h) => M.roomAt(h.x, h.z) === 'bay'); way = M.path(y.x, y.z, h.outX, h.outZ) || []; if (Math.hypot(h.outX - y.x, h.outZ - y.z) < 0.9) { face(y, h); G.use(g); } else face(y, way.length ? from(y, way[0]) : { x: h.outX, z: h.outZ });
     }
     if (y.hide && g.shutter === 1 && (Math.hypot(g.cat.x - y.x, g.cat.z - y.z) > 7 || !g.opening)) G.use(g);
     const x = y.x, z = y.z;
@@ -79,7 +89,7 @@ function play(seed, { careful }) {
     assert(M.roomAt(y.x, y.z) || M.world.exitOpen, `you left the building at ${y.x},${y.z}`);
     assert(M.roomAt(g.cat.x, g.cat.z), `2544 left the building at ${g.cat.x},${g.cat.z}`);
     burst += g.events.filter((e) => e.type === 'burst').length; g.events.length = 0;
-    if (stuck > 90) { y.x += 0.2 * Math.sin(ticks); y.z += 0.2 * Math.cos(ticks); M.collide(y, 0.3); }
+    if (stuck > 90 && !y.hide) { y.x += 0.2 * Math.sin(ticks); y.z += 0.2 * Math.cos(ticks); M.collide(y, 0.3); }
   }
   return { out: g.over === 'out', time: g.time, deaths: g.deaths, burst, left: G.tapesLeft(g), opened };
 }
@@ -92,6 +102,7 @@ assert(runs.filter((r) => r.out).length >= 10, 'too hard: a walking robot should
 // A crew of robots: everybody does their job, carries valuables to the crate and gets out. They only hide while the shutter opens, so they get caught a lot.
 function crew(n, seed) {
   const g = G.newGame(seeded(seed), Array.from({ length: n }, (_, seat) => ({ seat, name: `P${seat}` })), 0), dt = 1 / 30, all = [...g.crew], mem = all.map(() => ({ way: [], stuck: 0 })), has = (p, id) => g.jobs.find((j) => j.id === id).who === p.seat;
+  const near5 = [...M.HIDES].sort((a, b) => walk(a) - walk(b)); function walk(h) { return M.path(h.outX, h.outZ, M.INTERCOM.x, M.INTERCOM.z).length; }
   let ticks = 0; const seen = {};
   while (g.over !== 'out' && ticks++ < 30 * 1500) {
     if (g.over === 'dead') G.retry(g);
@@ -99,10 +110,10 @@ function crew(n, seed) {
     for (const [i, p] of all.entries()) {
       if (p.down || p.out) continue; const m = mem[i], full = G.bag(g, p).length && (!G.room(g, p) || !free.length); g.you = p; g.host = true;
       const near = () => { const l = free.filter((l) => !claimed.has(l)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; claimed.add(l); return l; };
-      const h = M.HIDES.filter((h) => h.x > 30 && h.z < 22 || h.x > 36)[i % 3] || M.HIDES[i], o = g.opening ? (g.shutter < 1 ? { x: h.outX, z: h.outZ } : { x: 41.5, z: 1 }) : !g.power && has(p, 'power') ? M.FUSE : g.power && has(p, 'tapes') && G.tapesLeft(g) ? g.tapes.find((t) => !t.got) : full ? M.CRATE : done && has(p, 'tapes') ? M.INTERCOM : near() || M.CRATE;
+      const h = near5[i], o = g.opening ? (g.shutter < 1 ? { x: h.outX, z: h.outZ } : { x: M.EXIT.x, z: 1 }) : !g.power && has(p, 'power') ? M.FUSE : g.power && has(p, 'tapes') && G.tapesLeft(g) ? g.tapes.find((t) => !t.got) : full ? M.CRATE : done && has(p, 'tapes') ? M.INTERCOM : near() || M.CRATE;
       if (o !== m.o || !m.way.length || (ticks + i) % 15 === 0) { m.o = o; m.way = M.path(p.x, p.z, o.x, o.z) || []; }
-      while (m.way.length && Math.hypot(m.way[0][0] - p.x, m.way[0][1] - p.z) < 0.4) m.way.shift();
-      face(p, m.way.length ? { x: m.way[0][0], z: m.way[0][1] } : o); if (g.shutter === 1 && p.z < 4) face(p, { x: 41.5, z: 0 });
+      while (m.way.length && gap(p, m.way[0]) < 0.4) m.way.shift();
+      face(p, m.way.length ? from(p, m.way[0]) : o); if (g.shutter === 1 && p.z < 4) face(p, { x: M.EXIT.x, z: 0 });
       if (!g.opening && Math.hypot(o.x - p.x, o.z - p.z) < 1.7) { face(p, o); if (['fuse', 'tape', 'take', 'drop', 'intercom'].includes(G.target(g)?.kind)) G.use(g); }
       if (g.opening && g.shutter < 1 && !p.hide && Math.hypot(h.outX - p.x, h.outZ - p.z) < 0.9) { face(p, h); if (G.target(g)?.kind === 'hide') G.use(g); }
       if (p.hide && (!g.opening || g.shutter === 1 && Math.hypot(g.cat.x - p.x, g.cat.z - p.z) > 7)) G.use(g);
@@ -131,25 +142,50 @@ assert(crews.filter((r) => r.hit).length >= 5, 'the quota is out of reach'); ass
 for (const saw of [false, true]) {
   const g = G.newGame(seeded(3)); g.power = true; M.world.penOpen = true; M.buildPaths();
   const h = M.HIDES[0], y = g.you; y.x = h.outX - 0.2; y.z = h.outZ; face(y, h);
-  Object.assign(g.cat, { mode: 'chase', x: 23.5, z: saw ? 31.5 : 26.5, blind: saw ? 0 : 2, seen: { x: y.x, z: y.z } });
+  Object.assign(g.cat, { mode: 'chase', x: M.START.x + 0.5, z: saw ? 31.5 : 26.5, blind: saw ? 0 : 2, seen: { x: y.x, z: y.z } });
   assert.equal(G.use(g), 'hide');
   for (let i = 0; i < 30 * 12; i++) G.step(g, 1 / 30, {});
   assert.equal(g.over, saw ? 'dead' : null, `hide, saw=${saw}`);
 }
+// What it saw is about one person: when they leave the game, it does not know where the next one hides
+{
+  const g = G.newGame(seeded(4), [0, 1].map((seat) => ({ seat, name: `P${seat}` })), 0), [a, b] = M.HIDES; g.power = true; M.world.penOpen = true; M.buildPaths();
+  Object.assign(g.crew[0], { hide: a, x: a.x, z: a.z }); Object.assign(g.crew[1], { hide: b, x: b.x, z: b.z }); Object.assign(g.cat, { mode: 'chase', prey: 1, knows: true, x: M.START.x, z: M.START.z - 4, seen: { x: b.outX, z: b.outZ } });
+  G.gone(g, 1); for (let i = 0; i < 30 * 30; i++) G.step(g, 1 / 30, null); assert(!g.deaths, 'found somebody it never saw hide');
+}
+// Online: what one computer packs, the other unpacks, on every floor
+{
+  const names = [0, 1].map((seat) => ({ seat, name: `P${seat}` })), host = G.newGame(seeded(8), names, 0), guest = G.newGame(seeded(8), names, 1), p = host.crew[0], q = guest.crew[0], spot = M.SPOTS.at(-1);
+  Object.assign(p, { x: spot[0], z: spot[1], yaw: 1.25, pitch: -0.5, crouch: true, torch: false, cam: M.CAMS.length - 1, hide: M.HIDES.at(-1), noise: 4 });
+  const wire = (v) => JSON.parse(JSON.stringify(v)); assert(N.unpack(q, wire(N.pack(p)))); assert.deepEqual([q.net.x, q.net.z, q.net.yaw], [p.x, p.z, p.yaw].map((v) => Math.round(v * 100) / 100)); for (const k of ['pitch', 'crouch', 'torch', 'cams', 'film', 'cam', 'hide', 'noise']) assert.equal(q[k], p[k], k);
+  assert(!N.unpack(q, [1, 2]) && !N.unpack(q, Array(9).fill('x')));
+  Object.assign(host, { power: true, deaths: 2 }); host.tapes[1].got = true; host.loot[0].at = 1; host.loot[1].at = 'crate'; host.jobs[2].n = 2; host.crew[1].out = true;
+  N.setWorld(guest, wire(N.world(host))); assert.deepEqual(wire(N.world(guest)), wire(N.world(host))); assert(M.world.penOpen); M.world.penOpen = false; M.buildPaths();
+}
 // Dummies freeze while watched and move when not
 {
-  const g = G.newGame(seeded(4)); g.power = true; const d = g.dummies[0], y = g.you; y.x = 22.5; y.z = 23.2; g.cat.mode = 'pen';
+  const g = G.newGame(seeded(4)); g.power = true; const d = g.dummies[0], y = g.you; y.x = M.DUMMIES[0][0] + 2.6; y.z = 23.2; g.cat.mode = 'pen';
   face(y, d); const x = d.x; for (let i = 0; i < 30; i++) G.step(g, 1 / 30, {}); assert.equal(d.x, x);
   y.yaw += Math.PI; for (let i = 0; i < 20; i++) G.step(g, 1 / 30, {}); assert(d.x > x + 0.3);
+  const [hx, hz] = d.home; Object.assign(y, { x: hx + 2, z: hz }); face(y, { x: hx, z: hz }); Object.assign(d, { x: hx + 4, rest: 0.01 }); G.step(g, 0.1, null); assert(d.x !== hx, 'a dummy appears out of nowhere'); y.yaw += Math.PI; d.x = hx + 30; d.rest = 0.01; G.step(g, 0.1, null); assert.equal(d.x, hx);
 }
 // It never appears or disappears in front of you
 {
-  const g = G.newGame(seeded(5)); for (let i = 0; i < 300; i++) { g.you.x = 23; g.you.z = 32; g.you.yaw = i; G.becomeProp(g); if (g.cat.fake) assert(!M.sees(g.cat.x, g.cat.z, 23, 32)); }
+  const g = G.newGame(seeded(5)); for (let i = 0; i < 300; i++) { g.you.x = M.START.x; g.you.z = 32; g.you.yaw = i; G.becomeProp(g); if (g.cat.fake) assert(!M.sees(g.cat.x, g.cat.z, M.START.x, 32)); }
 }
 // Cutscenes: cameras stand in the open, subtitles stay up long enough to read
 for (const [name, shots] of Object.entries(SCENES)) for (const [i, s] of shots.entries()) {
   const id = `${name} shot ${i + 1}`;
-  for (const [x, , z] of [s.cam, s.to || s.cam]) assert(M.roomAt(x, z) || z < 1 || x > 50, `${id}: camera in a wall`);
+  const [dx, dz] = s.in ? M.AT[s.in] : [0, 0];
+  for (const [a, , b] of [s.cam, s.to || s.cam]) { const x = a + dx, z = b + dz; assert(M.roomAt(x, z) || z < 1 || x > 50, `${id}: camera in a wall`); }
   if (s.line) assert(s.line.length / s.secs < 21, `${id}: subtitle too fast`);
+}
+// Stairs: somebody walks up and down, 2544 follows, and distances are right across the landing
+if (M.STAIRS) {
+  const g = G.newGame(seeded(6)), y = g.you, S = M.STAIRS; assert(Math.abs(M.ground(S.x + 4, S.z + 7)) < 1e-9 && Math.abs(M.ground(S.x + 1, S.z + 7 + M.UP)) < 1e-9, 'the stairs do not meet the floors');
+  assert(Math.abs(M.ground(S.x + 2.5, S.z + 1) - M.RISE - M.ground(S.x + 2.5, S.z + 1 + M.UP)) < 1e-9);
+  for (const [goal, up] of [[M.TAPE_SPOTS.find((t) => t.z > M.UP), 1], [M.START, 0]]) { let n = 0; while (Math.hypot(goal.x - y.x, goal.z - y.z) > 1.6 && n++ < 3000) { const way = M.path(y.x, y.z, goal.x, goal.z); while (way.length && gap(y, way[0]) < 0.4) way.shift(); face(y, way.length ? from(y, way[0]) : goal); g.cat.mode = 'pen'; const h = y.x + y.z % M.UP; G.step(g, 1 / 30, { forward: 1 }); assert(Math.abs(y.x + y.z % M.UP - h) < 0.4, 'a jump on the stairs'); } assert.equal(M.level(y.z), up, `stuck at ${y.x},${y.z} on the way to ${goal.x},${goal.z}`); }
+  Object.assign(y, { x: S.x + 1, z: S.z + 1 + M.UP }); Object.assign(g.cat, { mode: 'chase', x: S.x + 4, z: S.z + 5, blind: 0, seen: { x: y.x, z: y.z } }); g.power = true; for (let i = 0; i < 300 && !g.over; i++) G.step(g, 1 / 30, {}); assert.equal(g.over, 'dead', 'the stairs are a safe place');
+}
 }
 console.log('all checks passed');

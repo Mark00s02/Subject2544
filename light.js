@@ -6,11 +6,15 @@ import { LAMPS, ROOMS, sees, cell, roomAt } from './map.js';
 export const groups = { uE: { value: new THREE.Color() }, uM: { value: new THREE.Color() }, uF: { value: new THREE.Color() } };
 const ch = { e: 0, m: 1, f: 2 };
 
-const ambient = {};
-for (const [id, r] of Object.entries(ROOMS)) {
-  const [x0, z0, x1, z1] = r.at, area = (x1 - x0 + 1) * (z1 - z0 + 1), a = [0, 0, 0];
-  for (const l of LAMPS) if (roomAt(l.x, l.z) === id) a[ch[l.kind]] += l.power * 2.6 / area;
-  ambient[id] = a;
+let ambient = {};
+// once per building
+export function relight() {
+  ambient = {};
+  for (const [id, r] of Object.entries(ROOMS)) {
+    const [x0, z0, x1, z1] = r.at, area = (x1 - x0 + 1) * (z1 - z0 + 1), a = [0, 0, 0];
+    for (const l of LAMPS) if (roomAt(l.x, l.z) === id) a[ch[l.kind]] += l.power * 2.6 / area;
+    ambient[id] = a;
+  }
 }
 
 export function lightAt(x, y, z, nx = 0, ny = 0, nz = 0) {

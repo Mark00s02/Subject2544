@@ -8,11 +8,22 @@ copies whatever it hears and, lately, whatever it sees. Any piece of furniture c
 Headphones help.
 
 1. Tag valuables and carry them to the sale crate in the Loading Bay. You hold three at a time.
-2. Turn the power on in the Stockroom. That also lets it out.
+2. Turn the power on in the Stockroom (the Boiler Room in the children's home). That also lets it out.
 3. Find four tapes. Their places change every game.
 4. Play them into the intercom in the Loading Bay and survive until the shutter is up.
 5. Outside you hear what everything fetched, and whether you made the quota. Only what is in the crate, or on somebody who
    got out, is sold.
+
+## Three buildings
+
+Pick one in the menu; with friends, whoever started the crew picks it.
+
+- **The toy works,** two floors
+- **The toy shop,** one floor
+- **The children's home,** two floors
+
+M takes out the floor plan: every room on both floors, you, your friends, the crate, the fuse box, the intercom, the
+camera screens and the cabinets. It does not show the tapes or the monster. The game goes on while you look at it.
 
 ## With friends
 
@@ -27,16 +38,18 @@ Headphones help.
 | Porter | carries five things instead of three, and has to bring six |
 
 Whoever is caught drops everything, watches the others for 16 seconds and wakes up in Reception. When the first one is out,
-the rest have 45 seconds. Voices come from where people stand and fade with distance; the microphone is off until you turn
-it on. The game runs in the browser of whoever started the crew, so when they leave, it is over.
+the rest have 45 seconds. The microphone is off until you turn it on. Whoever started the crew chooses how voices work:
+only from people near you, fading with distance, or everybody hears everybody. Music and friends' voices have their own
+volume in the settings. The game runs in the browser of whoever started the crew, so when they leave, it is over.
 
 | Key | |
 |---|---|
 | W A S D, mouse | walk, look |
 | Shift | run. It hears you |
-| C or Ctrl | crouch, silent |
+| C | crouch, silent |
 | E | use, read, hide |
 | F | torch |
+| M | floor plan |
 | Tab | jobs and quota |
 | V | microphone on, mute |
 
@@ -44,9 +57,9 @@ Cutscenes tell the story at the start, along the way and at the end. Space skips
 ever catches you, one if it never does.
 
 **Tips:** the cameras in Security show what it really is. Staring at it too long annoys it. Cabinets only work if it did
-not see you climb in. The dummies move when you look away.
+not see you climb in; there are two in the Loading Bay for when the shutter goes up. The dummies move when you look away.
 
 `npm test` checks that the map can be finished and lets simple robots play it, alone and in crews.
 
-Files: `map.js` rooms and furniture, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.
