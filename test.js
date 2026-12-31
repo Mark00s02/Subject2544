@@ -13,13 +13,21 @@ const from = (y, [x, z]) => ({ x, z: Math.abs(z - y.z) > M.UP / 2 ? M.over(z, y.
 const { seeded } = G;
 const face = (y, o) => { y.yaw = Math.atan2(-(o.x - y.x), -(o.z - y.z)); };
 
-for (const id of Object.keys(M.MAPS)) { M.load(id); console.log(`--- ${id}`); building(); }
+// `node test.js shop` checks one building
+for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(M.MAPS)) { M.load(id); console.log(`--- ${id}`); building(); }
 M.load('works');
 function building() {
 // Every model exists
 for (const q of [...M.PROPS, ...M.FAKES]) { assert(SIZE[q.id], q.id); assert(fs.existsSync(`assets/props/${q.id}.glb`), q.id); }
 // Nothing stands inside a wall
 for (const q of [...M.PROPS, ...M.FAKES]) assert(M.roomAt(q.x, q.z), `${q.id} at ${q.x},${q.z} is in a wall`);
+
+// What lies on something lies on a piece of furniture, and what lies on the floor is not inside one
+{
+  const under = (o, y) => M.PROPS.filter((q) => { const s = SIZE[q.id], a = q.turn * Math.PI / 180, dx = (o.x - q.x) / q.s, dz = (o.z - q.z) / q.s, u = dx * Math.cos(a) - dz * Math.sin(a), v = dx * Math.sin(a) + dz * Math.cos(a), top = q.y + s[4] * q.s; return u > s[0] && u < s[3] && v > s[2] && v < s[5] && (y > 0.1 ? q.y < y && top > y - 0.06 : q.y < 0.3 && top > 0.24); });
+  const lies = [...M.TAPE_SPOTS, ...M.NOTES, ...M.SPOTS.map(([x, z, y]) => ({ x, z, y }))], bad = lies.filter((o) => (o.y > 0.1) !== under(o, o.y).length > 0).map((o) => `${o.title || o.room || 'valuable'} ${o.x},${o.z} height ${o.y} ${under(o, o.y).map((q) => q.id)}`);
+  assert.deepEqual(bad, [], 'hangs in the air, or lies inside furniture');
+}
 
 // Everything you need can be walked to and used, including both before and after the power is on
 {
@@ -138,6 +146,24 @@ assert(crews.filter((r) => r.hit).length >= 5, 'the quota is out of reach'); ass
   G.act(g, n.seat, 'take', 1e9); G.act(g, n.seat, 'tape', -1); G.act(g, 99, 'drop', 0); assert.equal(G.tapesLeft(g), 4);
 }
 
+// The torch: runs down, gets weaker, goes out, comes back a little, and is full again with fresh batteries
+{
+  const g = G.newGame(seeded(4)), y = g.you, run = (t) => { for (let i = 0; i < t * 10; i++) { g.dark = 0; G.step(g, 0.1, {}); } };
+  assert.equal(g.cells.length, 5); y.torch = true; run(G.BATTERY / 2); assert(Math.abs(y.battery - 0.5) < 0.02); assert.equal(G.glow(y), 1); run(G.BATTERY / 2 + 1); assert(!y.torch && y.battery < 0.05 && G.glow(y) < 0.4, 'a flat torch goes out'); assert(g.events.some((e) => e.type === 'flat'));
+  run(60); assert(Math.abs(y.battery - 0.2) < 0.02, 'a rest gives back a fifth, no more');
+  G.act(g, 0, 'cell', 0); assert(y.battery < 0.3, 'too far away'); Object.assign(y, { x: g.cells[0].x + 0.8, z: g.cells[0].z }); G.act(g, 0, 'cell', 0); assert.equal(y.battery, 1); y.battery = 0.1; G.act(g, 0, 'cell', 0); assert.equal(y.battery, 0.1, 'only once');
+}
+// The Doctor: comes when the building stays dark, opens cabinets, comes back, and goes when the power is on
+{
+  const go = (g, t, till = () => false) => { for (let i = 0; i < t * 30 && !till(); i++) G.step(g, 1 / 30, {}); };
+  const lit = G.newGame(seeded(5)); lit.power = true; go(lit, 5); assert.equal(lit.dark, 0); assert(!lit.doc.on);
+  const g = G.newGame(seeded(5)), h = M.HIDES[0]; Object.assign(g.you, { x: h.outX, z: h.outZ }); face(g.you, h); assert.equal(G.use(g), 'hide');
+  go(g, G.DARK_TIME - 1); assert(!g.doc.on); assert.deepEqual(g.events.filter((e) => e.type === 'warn').map((e) => e.n), [1, 2]);
+  go(g, 3); assert(g.doc.on && g.events.some((e) => e.type === 'doctor')); assert(Math.hypot(g.doc.x - g.you.x, g.doc.z - g.you.z) > 5, 'he does not come out of thin air next to you');
+  go(g, 90, () => g.over); assert.equal(g.over, 'dead', 'a cabinet does not help against him'); G.retry(g); assert(!g.doc.on && !g.power); go(g, 55); assert(!g.doc.on); go(g, 8); assert(g.doc.on, 'he comes back');
+  g.you.x = M.FUSE.x - 1; g.you.z = M.FUSE.z; G.act(g, 0, 'fuse', 0); G.step(g, 1 / 30, {}); assert(g.power && !g.doc.on, 'light sends him away');
+}
+
 // Hiding works only when it did not see you go in
 for (const saw of [false, true]) {
   const g = G.newGame(seeded(3)); g.power = true; M.world.penOpen = true; M.buildPaths();
@@ -157,7 +183,7 @@ for (const saw of [false, true]) {
 {
   const names = [0, 1].map((seat) => ({ seat, name: `P${seat}` })), host = G.newGame(seeded(8), names, 0), guest = G.newGame(seeded(8), names, 1), p = host.crew[0], q = guest.crew[0], spot = M.SPOTS.at(-1);
   Object.assign(p, { x: spot[0], z: spot[1], yaw: 1.25, pitch: -0.5, crouch: true, torch: false, cam: M.CAMS.length - 1, hide: M.HIDES.at(-1), noise: 4 });
-  const wire = (v) => JSON.parse(JSON.stringify(v)); assert(N.unpack(q, wire(N.pack(p)))); assert.deepEqual([q.net.x, q.net.z, q.net.yaw], [p.x, p.z, p.yaw].map((v) => Math.round(v * 100) / 100)); for (const k of ['pitch', 'crouch', 'torch', 'cams', 'film', 'cam', 'hide', 'noise']) assert.equal(q[k], p[k], k);
+  const wire = (v) => JSON.parse(JSON.stringify(v)); assert(N.unpack(q, wire(N.pack(p)))); assert.deepEqual([q.net.x, q.net.z, q.net.yaw], [p.x, p.z, p.yaw].map((v) => Math.round(v * 100) / 100)); for (const k of ['battery', 'pitch', 'crouch', 'torch', 'cams', 'film', 'cam', 'hide', 'noise']) assert.equal(q[k], p[k], k);
   assert(!N.unpack(q, [1, 2]) && !N.unpack(q, Array(9).fill('x')));
   Object.assign(host, { power: true, deaths: 2 }); host.tapes[1].got = true; host.loot[0].at = 1; host.loot[1].at = 'crate'; host.jobs[2].n = 2; host.crew[1].out = true;
   N.setWorld(guest, wire(N.world(host))); assert.deepEqual(wire(N.world(guest)), wire(N.world(host))); assert(M.world.penOpen); M.world.penOpen = false; M.buildPaths();
@@ -193,7 +219,7 @@ if (M.STORY.beast === 'hush') {
 }
 M.world.penOpen = false; M.buildPaths();
 // Every building tells its whole story
-{ const T = M.STORY, all = ['intro', 'power', 'tape2', 'tape4', 'opening', 'outside', 'caught', 'clean']; assert.deepEqual(Object.keys(SCENES[M.id]).sort(), all.sort()); assert(T.lines.length === 4 && T.ends.length === 2 && T.after.length === 2 && T.tips.length === 2 && T.lost.length && T.blurb && T.hint && T.whose); }
+{ const T = M.STORY, all = ['intro', 'power', 'tape2', 'tape4', 'opening', 'outside', 'caught', 'clean', 'doctor']; assert.deepEqual(Object.keys(SCENES[M.id]).sort(), all.sort()); assert(T.lines.length === 4 && T.ends.length === 2 && T.after.length === 2 && T.tips.length === 2 && T.lost.length && T.wren.length === 2 && T.blurb && T.hint && T.whose); }
 // Cutscenes: cameras stand in the open, subtitles stay up long enough to read
 for (const [name, shots] of Object.entries(SCENES[M.id])) for (const [i, s] of shots.entries()) {
   const id = `${M.id} ${name} shot ${i + 1}`;

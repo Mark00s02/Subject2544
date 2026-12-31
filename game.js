@@ -3,7 +3,7 @@
 import * as M from './map.js';
 import * as L from './loot.js';
 
-export const REACH = 1.9, SHUTTER_TIME = 26, BAG = 3, BONUS = 50, DOWN_TIME = 16, LEAVE_TIME = 45;
+export const REACH = 1.9, SHUTTER_TIME = 26, BAG = 3, BONUS = 50, DOWN_TIME = 16, LEAVE_TIME = 45, BATTERY = 210, DARK_TIME = 180; // seconds: a full battery, and how long you may work without the power
 export const JOBS = { power: 'Electrician', tapes: 'Archivist', watch: 'Lookout', list: 'Valuer', haul: 'Porter' };
 export const money = (n) => `£${n.toLocaleString('en-GB')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - M.beside(a.x, a.z, b.x, b.z));
@@ -19,11 +19,12 @@ export function newGame(rand = Math.random, crew = [{ seat: 0, name: 'You' }], y
   const g = { rand, time: 0, power: false, shutter: 0, opening: false, over: null, deaths: 0, events: [], asks: [], read: new Set(), host: true, coop: crew.length > 1, hold: 0, quiet: 0, leave: 0 };
   const spots = [...M.TAPE_SPOTS];
   g.tapes = Array.from({ length: 4 }, (_, i) => ({ ...spots.splice(Math.floor(rand() * spots.length), 1)[0], got: false, line: M.STORY.lines[i] }));
-  g.crew = crew.map((p, i) => ({ seat: p.seat, name: p.name, x: M.START.x + [0, 0.9, -0.9, 1.8, -1.8][i], z: M.START.z - [0, 0.3, 0.3, 0.8, 0.8][i], yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, crouch: false, torch: true, hide: null, stepped: 0, noise: 0, slow: 0, cams: false, cam: 0, down: 0, out: false, safe: 0, watch: 0, lives: 0, film: false }));
+  g.crew = crew.map((p, i) => ({ seat: p.seat, name: p.name, x: M.START.x + [0, 0.9, -0.9, 1.8, -1.8][i], z: M.START.z - [0, 0.3, 0.3, 0.8, 0.8][i], yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, crouch: false, torch: true, hide: null, stepped: 0, noise: 0, slow: 0, cams: false, cam: 0, down: 0, out: false, safe: 0, watch: 0, lives: 0, film: false, battery: 1 }));
   g.you = who(g, you);
   g.cat = { x: M.PEN.x, z: M.PEN.z, yaw: Math.PI / 2, mode: 'pen', t: 0, path: null, repath: 0, seen: null, blind: 0, gaze: 0, fake: null, step: 0, speed: 0, prey: g.crew[0].seat, lit: 0, burn: 0, nerve: 1.3 };
+  g.doc = { x: M.PEN.x, z: M.PEN.z, yaw: 0, on: false, speed: 0, step: 0, path: null, repath: 0, t: 0, open: 0 }; g.dark = 0; g.warned = 0;
   g.dummies = M.DUMMIES.map(([x, z], i) => ({ x, z, home: [x, z], yaw: i * 1.7, pose: i, moving: false, rest: 0, moved: 0 }));
-  g.loot = L.deal(rand, crew.length); g.quota = Math.round(g.loot.reduce((n, l) => n + l.value, 0) * 0.6 / 50) * 50;
+  g.loot = L.deal(rand, crew.length); { const free = M.SPOTS.filter(([x, z]) => !g.loot.some((l) => Math.hypot(l.x - x, l.z - z) < 0.6)); g.cells = Array.from({ length: 4 + crew.length }, () => { const [x, z, y] = free.splice(Math.floor(rand() * free.length), 1)[0]; return { x, z, y, turn: Math.round(rand() * 360), got: false }; }); } g.quota = Math.round(g.loot.reduce((n, l) => n + l.value, 0) * 0.6 / 50) * 50;
   // Five jobs, dealt round the crew. Alone, all of them are yours.
   const from = Math.floor(rand() * crew.length), wanted = [], left = g.loot.map((_, i) => i); while (wanted.length < 3) { const i = left.splice(Math.floor(rand() * left.length), 1)[0]; if (!wanted.some((w) => g.loot[w].kind === g.loot[i].kind)) wanted.push(i); }
   g.jobs = Object.keys(JOBS).map((id, i) => ({ id, who: crew[(from + i) % crew.length].seat, n: 0, need: { power: 1, tapes: 4, watch: 3, list: 3, haul: 6 }[id], done: false, rooms: [], wanted: id === 'list' ? wanted : null }));
@@ -86,6 +87,7 @@ export function target(g) {
   for (const t of g.tapes) if (!t.got) { const o = only('tapes'); add(t, o ? 'nope' : 'tape', o ? `Only ${o} can take the tapes. Tell them` : 'Take the tape', { i: g.tapes.indexOf(t) }); }
   const space = room(g, y), mine = bag(g, y).length;
   for (const [i, l] of g.loot.entries()) if (l.at === 'here') add(l, space > 0 ? 'take' : 'nope', space > 0 ? `Tag the ${L.name(l.kind)}` : 'Your hands are full. The sale crate is in the Loading Bay', { i });
+  for (const [i, o] of g.cells.entries()) if (!o.got) add(o, y.battery < 0.9 ? 'cell' : 'nope', y.battery < 0.9 ? 'Take the batteries out of the old torch' : 'An old torch. Its batteries still work', { i });
   add(M.CRATE, mine ? 'drop' : 'nope', mine ? `Put ${mine} ${mine === 1 ? 'thing' : 'things'} in the sale crate` : 'The sale crate. Bring it something tagged');
   M.NOTES.forEach((n, i) => add(n, 'note', 'Read', { note: i }));
   for (const h of M.HIDES) if (!g.crew.some((p) => p !== y && p.hide === h)) add(h, 'hide', 'Hide inside', { hide: h }, 2.1);
@@ -106,7 +108,7 @@ export function use(g) {
     y.hide = t.hide; y.x = t.hide.x; y.z = t.hide.z; y.yaw = t.hide.yaw + Math.PI; y.pitch = 0;
     if (g.host) hid(g, y); say('door');
   } else if (t.kind === 'cams' && g.power) { y.cams = true; say('camsOn'); }
-  else if (['tape', 'take', 'drop', 'fuse'].includes(t.kind) || (t.kind === 'intercom' && g.power && !tapesLeft(g) && t.label.startsWith('Play'))) { if (g.host) act(g, y.seat, t.kind, t.i); else g.asks.push([t.kind, t.i ?? 0]); }
+  else if (['tape', 'take', 'drop', 'fuse', 'cell'].includes(t.kind) || (t.kind === 'intercom' && g.power && !tapesLeft(g) && t.label.startsWith('Play'))) { if (g.host) act(g, y.seat, t.kind, t.i); else g.asks.push([t.kind, t.i ?? 0]); }
   else say('nope');
   return t.kind;
 }
@@ -119,9 +121,10 @@ export function act(g, seat, kind, i) {
   const near = (o) => o && dist(o, p) < 3.2, may = (id) => !g.coop || job(g, id).who === seat;
   if (kind === 'tape' && near(g.tapes[i]) && !g.tapes[i].got && may('tapes')) { const t = g.tapes[i]; t.got = true; job(g, 'tapes').n++; say('tape', { line: t.line, left: tapesLeft(g) }); }
   else if (kind === 'take' && near(g.loot[i]) && g.loot[i].at === 'here' && room(g, p) > 0) { g.loot[i].at = seat; say('take', { i }); if (is('hush')) din(g, p); }
+  else if (kind === 'cell' && near(g.cells[i]) && !g.cells[i].got) { g.cells[i].got = true; p.battery = 1; say('cell'); }
   else if (kind === 'drop' && near(M.CRATE)) { const b = bag(g, p), j = job(g, 'haul'); if (!b.length) return; for (const l of b) l.at = 'crate'; if (is('hush')) din(g, p); if (j.who === seat) j.n = Math.min(j.need, j.n + b.length); say('drop', { n: b.length }); if (j.n >= j.need) finishJob(g, j); }
   else if (kind === 'fuse' && near(M.FUSE) && !g.power && may('power')) {
-    g.power = true; M.world.penOpen = true; M.buildPaths();
+    g.power = true; g.doc.on = false; M.world.penOpen = true; M.buildPaths();
     c.mode = 'roam'; c.t = 0; c.path = null; c.grace = 14; say('power'); const j = job(g, 'power'); j.n = 1; finishJob(g, j);
   } else if (kind === 'intercom' && near(M.INTERCOM) && g.power && !tapesLeft(g) && !g.opening && may('tapes')) {
     g.opening = true; c.fake = null; c.grace = 0; c.prey = seat;
@@ -141,7 +144,7 @@ export function step(g, dt, input) {
 function run(g, dt) {
   g.time += dt;
   if (g.hold > 0) { g.quiet = g.crew.some((p) => p.film) ? 0 : g.quiet + dt; g.hold = g.quiet > 1 ? 0 : g.hold - dt; return; } // somebody is still watching a scene
-  if (g.power) { moveDummies(g, dt); moveCat(g, dt); watch(g, dt); }
+  if (g.power) { moveDummies(g, dt); moveCat(g, dt); watch(g, dt); } else inTheDark(g, dt);
   if (g.opening && g.shutter < 1) {
     g.shutter = Math.min(1, g.shutter + dt / SHUTTER_TIME);
     if (g.shutter === 1) { M.world.exitOpen = true; g.events.push({ type: 'open' }); }
@@ -150,7 +153,7 @@ function run(g, dt) {
     p.safe = Math.max(0, p.safe - dt);
     if (!p.down && !p.out && p.z < 1.2) { p.out = true; if (g.coop) { g.events.push({ type: 'left', who: p.seat }); if (!g.leave) g.leave = LEAVE_TIME; } }
     if (p.down && (p.down -= dt) <= 0) { // wakes up where the night began
-      if (dist(g.cat, M.START) < 12) Object.assign(g.cat, far());
+      if (g.power && dist(g.cat, M.START) < 12) Object.assign(g.cat, far());
       Object.assign(p, { down: 0, safe: 6, x: M.START.x, z: M.START.z, yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, hide: null, cams: false, slow: 0, net: null, lives: p.lives + 1 }); g.events.push({ type: 'up', who: p.seat });
     }
   }
@@ -166,7 +169,7 @@ function watch(g, dt) {
 
 function walkYou(g, dt, input) {
   const y = g.you;
-  y.noise = 0; y.slow = Math.max(0, y.slow - dt);
+  y.noise = 0; y.slow = Math.max(0, y.slow - dt); drain(g, y, dt);
   if (y.hide || y.cams) { y.breath = Math.min(1, y.breath + dt / 5); return; }
   y.crouch = !!input.crouch;
   let f = input.forward || 0, s = input.side || 0;
@@ -185,6 +188,28 @@ function walkYou(g, dt, input) {
     const stride = run ? 1.35 : y.crouch ? 0.8 : 0.95;
     if (y.stepped > stride) { y.stepped = 0; g.events.push({ type: 'step', run, crouch: y.crouch }); }
   }
+}
+
+// Your torch: half empty it gets dimmer, empty it goes out. Switched off, old batteries recover a little, so nobody is ever stuck in the dark for good
+export const glow = (p) => Math.min(1, 0.3 + p.battery * 1.6);
+function drain(g, y, dt) {
+  if (!y.torch) y.battery = Math.max(y.battery, Math.min(0.2, y.battery + dt / 150)); else if (!y.hide && !y.cams && (y.battery -= dt / BATTERY) <= 0) { y.battery = 0; y.torch = false; g.events.push({ type: 'flat' }); }
+}
+
+// ---------- Dr. Wren, who made all of them. He only walks while the power is off ----------
+// He always knows where you are, and cabinets are no use. He is slower than you when you run, but he does not get tired. Light sends him away: the fuse box.
+function inTheDark(g, dt) {
+  const d = g.doc, up = active(g).filter((p) => !p.safe); g.dark += dt; d.speed = 0;
+  if (!d.on) {
+    const n = g.dark > DARK_TIME - 30 ? 2 : g.dark > DARK_TIME / 2 ? 1 : 0; if (n > g.warned) { g.warned = n; g.events.push({ type: 'warn', n }); }
+    if (g.dark < DARK_TIME || !up.length) return;
+    const far = [M.FAR, M.CALL, M.BOX, M.DESK].filter((o) => !inView(g, o.x, o.z) && M.path(o.x, o.z, up[0].x, up[0].z)).sort((a, b) => dist(b, up[0]) - dist(a, up[0]))[0]; if (!far) return;
+    Object.assign(d, { on: true, x: far.x, z: far.z, path: null, t: 0, open: 0 }); g.events.push({ type: 'doctor' }); return;
+  }
+  const y = up.sort((a, b) => dist(d, a) - dist(d, b))[0]; if (!y) return; d.t += dt;
+  const to = y.hide ? { x: y.hide.outX, z: y.hide.outZ } : y, there = follow(d, dt, Math.min(3.4, 2.3 + d.t * 0.012), to.x, to.z);
+  d.open = y.hide && (there || dist(d, to) < 0.9) ? d.open + dt : 0; if (d.open > 0) turnTo(d, Math.atan2(y.hide.x - d.x, y.hide.z - d.z), 5 * dt);
+  if (y.hide ? d.open > 1.6 : dist(d, y) < 1.35 && M.sees(d.x, d.z, y.x, y.z)) kill(g, 'doctor', y);
 }
 
 function moveDummies(g, dt) {
@@ -290,11 +315,11 @@ function moveCat(g, dt) {
 function startChase(g, y) { const c = g.cat; drop(g); c.prey = y.seat; c.mode = 'chase'; c.t = 0; c.blind = 0; c.path = null; c.knows = false; c.seen = { x: y.x, z: y.z }; g.events.push({ type: 'chase', who: y.seat }); }
 
 // ---------- Conker, the squirrel in the shop: quicker than you, cannot bear light, carries things off ----------
-// A torch in its face stops it, and after a moment it bolts. Every time it stands it a little longer.
+// A torch in its face stops it, and after a moment it bolts. Every time it stands it a little longer, and a weak battery takes longer still.
 function shy(g, dt, up) {
-  const c = g.cat, by = up.find((p) => p.torch && !p.cams && !p.hide && dist(c, p) < 9 && sight(p, c.x, c.z, 0.93));
+  const c = g.cat, by = up.find((p) => p.torch && !p.cams && !p.hide && dist(c, p) < 9 * glow(p) && sight(p, c.x, c.z, 0.93));
   if (c.mode === 'flee') { if (follow(c, dt, 5.8, c.goal.x, c.goal.z) || c.t > 8) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null, grace: 4 }); return true; }
-  c.lit = by ? 0.2 : Math.max(0, c.lit - dt); c.burn = by ? c.burn + dt : Math.max(0, c.burn - dt * 0.6); if (!c.lit) { if (c.mode === 'cower') { const { knows } = c; startChase(g, up.find((p) => p.seat === c.prey) || up[0]); c.knows = knows; } return false; }
+  c.lit = by ? 0.2 : Math.max(0, c.lit - dt); c.burn = by ? c.burn + dt * glow(by) : Math.max(0, c.burn - dt * 0.6); if (!c.lit) { if (c.mode === 'cower') { const { knows } = c; startChase(g, up.find((p) => p.seat === c.prey) || up[0]); c.knows = knows; } return false; }
   if (c.mode !== 'cower') { drop(g); Object.assign(c, { mode: 'cower', t: 0, path: null }); g.events.push({ type: 'cower' }); }
   if (by) { c.prey = by.seat; c.blind = 0; turnTo(c, yawTo(c, by), 5 * dt); }
   if (c.burn > c.nerve) { const y = by || up[0]; c.goal = [M.FAR, M.CALL, M.PEN, M.NEST].sort((a, b) => dist(b, y) - dist(a, y))[0]; Object.assign(c, { mode: 'flee', t: 0, path: null, burn: 0, lit: 0, knows: false, nerve: Math.min(3.2, c.nerve + 0.3) }); g.events.push({ type: 'flee' }); }
@@ -348,18 +373,19 @@ export function becomeProp(g) {
 }
 
 const far = () => ({ ...M.FAR, mode: 'roam', t: 0, path: null, goal: null, fake: null, gaze: 0, grace: 10, knows: false });
+// Caught by the Doctor: he leaves, and comes back in a minute if it is still dark
 function kill(g, how, p) {
-  drop(g);
+  const doc = how === 'doctor'; if (doc) Object.assign(g.doc, { on: false, path: null }), g.dark = DARK_TIME - 60; else drop(g);
   g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat });
   if (!g.coop) { g.over = 'dead'; return; }
-  Object.assign(p, { down: DOWN_TIME, cams: false }); Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false });
+  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false });
   if (g.opening) { g.cat.mode = 'search'; g.cat.seen = { x: g.cat.x, z: g.cat.z }; if (!active(g).length && !g.leave) { g.opening = false; g.shutter = 0; M.world.exitOpen = false; g.cat.mode = 'roam'; job(g, 'tapes').done = false; g.events.push({ type: 'shut' }); } }
 }
 
 // Try again from reception. Tapes and power stay as they were.
 export function retry(g) {
   g.over = null; if (g.opening) job(g, 'tapes').done = false; g.opening = false; g.shutter = 0; M.world.exitOpen = false;
-  Object.assign(g.you, { x: M.START.x, z: M.START.z, yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, hide: null, cams: false, slow: 0 });
-  Object.assign(g.cat, far());
+  Object.assign(g.you, { x: M.START.x, z: M.START.z, yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, hide: null, cams: false, slow: 0, battery: Math.max(0.5, g.you.battery) });
+  if (g.power) Object.assign(g.cat, far());
   for (const d of g.dummies) { [d.x, d.z] = d.home; d.rest = 0; d.moved = 0; }
 }

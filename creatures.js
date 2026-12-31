@@ -62,10 +62,10 @@ function catHead(own, model) {
 }
 
 // The other two came with everything they need: skin, bones and movements
-const BEASTS = { squirrel: { size: 0.6, head: 'Head', pace: 5.2, slowest: 0.5 }, hush: { size: 0.95, head: 'mixamorigHead', pace: 1.7, slowest: 0.8 } };
+const BEASTS = { squirrel: { size: 0.6, head: 'Head', pace: 5.2, slowest: 0.5 }, hush: { size: 0.95, head: 'mixamorigHead', pace: 1.7, slowest: 0.8 }, wren: { size: 1.08, head: 'mixamorigHead', pace: 1.5, slowest: 0.8 } };
 async function loadBeast(scene, kind) {
   const how = BEASTS[kind], file = await new GLTFLoader().loadAsync(`assets/chars/${kind}.glb`), own = { value: new V() }, root = new THREE.Group(), body = file.scene, mixer = new THREE.AnimationMixer(body), acts = {}; root.add(body); body.scale.multiplyScalar(how.size);
-  body.traverse((m) => { if (!m.isMesh) return; const { map, normalMap, roughness, name } = m.material, hairy = name === 'face'; m.material = lit(new THREE.MeshStandardMaterial({ map, normalMap, roughness, alphaTest: hairy ? 0.4 : 0, side: hairy ? THREE.DoubleSide : THREE.FrontSide }), own); m.castShadow = true; m.frustumCulled = false; });
+  body.traverse((m) => { if (!m.isMesh) return; const { map, normalMap, roughness, color, name } = m.material, hairy = name === 'face'; m.material = lit(new THREE.MeshStandardMaterial({ map, normalMap, roughness, color, alphaTest: hairy ? 0.4 : 0, side: hairy ? THREE.DoubleSide : THREE.FrontSide }), own); if (name === 'gown') { normalMap.repeat.set(7, 7); normalMap.wrapS = normalMap.wrapT = THREE.RepeatWrapping; } m.castShadow = true; m.frustumCulled = false; });
   for (const clip of file.animations) acts[clip.name] = mixer.clipAction(clip);
   acts.idle.play(); mixer.setTime(0.1); root.updateMatrixWorld(true); const low = new THREE.Box3(); body.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); low.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); body.position.y -= low.min.y;
   const head = body.getObjectByName(how.head); head.eyes = []; root.visible = false; scene.add(root); let now = 'idle';
@@ -147,8 +147,8 @@ export async function loadCreatures(scene) {
       name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, INK[i]); tag.material.needsUpdate = true; },
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
   });
-  const cats = { copycat: cat };
-  return { cat, dummies, crew,
+  const cats = { copycat: cat }, wren = await loadBeast(scene, 'wren');
+  return { cat, wren, dummies, crew,
     async fetch(kind) { cats[kind] ||= await loadBeast(scene, kind); }, use(kind) { for (const c of Object.values(cats)) c.root.visible = false; this.cat = cats[kind]; },
     other: { mix: om, o: holder, home() { holder.visible = M.STORY.beast === 'copycat'; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
 }

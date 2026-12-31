@@ -31,7 +31,7 @@
   <div class="tag">
     <h1>Subject <br>2544</h1>
     <p id="blurb">The toy that says what you say.</p>
-    <div id="solo"><div id="buttons"><label id="where">Building <select id="map" disabled></select></label><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="restart" hidden>Start over</button><button id="setup">Settings</button></div></div>
+    <div id="solo"><div id="buttons"><label id="where">Building <select id="map" disabled></select></label><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="restart" hidden>Start over</button><button id="quit" hidden>Main menu</button><button id="setup">Settings</button></div></div>
     <form id="settings" hidden>
       <label>Mouse speed <input id="sMouse" type="range" min="0.3" max="2.5" step="0.1"></label>
       <label>Volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
@@ -62,6 +62,7 @@
   </dl>
 </section>
 
+<section id="load" role="status"><div><h2>Subject 2544</h2><p id="loadTip">Headphones help.</p><div id="bar"><b></b></div><small id="loadWhat">Finding the keys</small></div></section>
 <section id="paper" hidden><article><h2></h2><p></p><small>E to put it back</small></article></section>
 <section id="end" hidden><div><h2></h2><ul id="tally" hidden></ul><p></p><button></button></div></section>
 <script type="module" src="main.js"></script>

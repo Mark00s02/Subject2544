@@ -72,7 +72,7 @@ const dust = (() => {
 })();
 
 // ---------- state ----------
-let g, W, C, busyMap = false, starting = false, tapes = [], loot = [], mode = 'menu', watching = null, tally = null, bob = 0, eye = 1.62, dark = 0, scare = null, fear = 0, last = performance.now(), lineEnd = 0, goalText = '', goalAt = 0, lampKick = 0, roll = 0, twitch = 0, prop = null, film = null, soon = null;
+let g, W, C, busyMap = false, starting = false, tapes = [], loot = [], cells = [], mode = 'menu', watching = null, tally = null, bob = 0, eye = 1.62, dark = 0, scare = null, fear = 0, last = performance.now(), lineEnd = 0, goalText = '', goalAt = 0, lampKick = 0, roll = 0, twitch = 0, prop = null, film = null, soon = null;
 const mine = (e) => e.who === undefined || e.who === g.you.seat, named = (seat) => G.who(g, seat)?.name || 'Somebody';
 // Through whose eyes: yours, or a friend's while you are down or already out
 function eyesOf() { const y = g.you; if (!g.coop || scare || film || !(y.down || y.out)) return (watching = null) || y; const up = G.active(g); if (!up.includes(watching)) watching = up[0] || null; return watching || y; }
@@ -83,9 +83,17 @@ const say = (text, secs = 6) => { $('line').textContent = text; lineEnd = perfor
 
 function lineUpTapes() { for (const t of tapes) t.removeFromParent(); tapes = g.tapes.map((t) => { const o = W.makeTape(t); o.visible = !t.got; return o; }); }
 function fresh(rand, crew, you) {
-  g = G.newGame(rand, crew, you); lineUpTapes(); for (const l of loot) l.g.removeFromParent(); loot = g.loot.map(W.makeLoot); film = soon = watching = tally = null; played.clear(); $('line').textContent = '';
+  g = G.newGame(rand, crew, you); lineUpTapes(); for (const l of loot) l.g.removeFromParent(); loot = g.loot.map(W.makeLoot); for (const o of cells) o.removeFromParent(); cells = g.cells.map(W.makeCell); film = soon = watching = tally = null; played.clear(); $('line').textContent = '';
   W.shutter.position.y = 1.5; goalText = ''; scare = null; dark = 0; post.uniforms.fade.value = 0;
   loops.box?.stop(); loops.box = null; loops.motor?.stop(); loops.motor = null; $('list').hidden = true;
+}
+
+// ---------- the loading screen ----------
+let tipTimer = 0, done = 0;
+THREE.DefaultLoadingManager.onProgress = (_, n, all) => { done = Math.max(done, n / Math.max(all, 60)); $('bar').firstElementChild.style.transform = `scaleX(${done * 0.9})`; };
+function loading(id) {
+  clearInterval(tipTimer); if (!id) { show('load', false); return; } const { STORY: T, name } = M.MAPS[id], tips = [T.blurb, ...T.tips, 'Put the power on early. Somebody does not like people working in his dark.', 'Your torch runs down. Old torches have good batteries in them.', 'Crouching is silent. Running is not.', 'Only what is in the sale crate, or on you when you get out, is sold.']; let i = 0;
+  done = 0; $('bar').firstElementChild.style.transform = 'scaleX(0)'; $('load').style.backgroundImage = `url(assets/art/load_${id}.webp)`; $('load').querySelector('h2').textContent = name; $('loadWhat').textContent = 'Carrying the furniture in'; const tip = () => { $('loadTip').textContent = tips[i++ % tips.length]; }; tip(); tipTimer = setInterval(tip, 5000); show('load', true);
 }
 
 // ---------- buildings ----------
@@ -94,11 +102,11 @@ function warm() {
   const all = [...Object.values(W.fakes), ...C.crew.flatMap((c) => [c.o, c.tag])]; C.crew[0].name('x'); for (const f of all) f.visible = true; lamps(0, 0); look(0, 0.016); renderer.compile(scene, camera); draw(); for (const f of all) f.visible = false;
 }
 async function swap(id) {
-  if (W && M.id === id) return; const { beast } = M.MAPS[id].STORY, props = await loadProps(id); await C?.fetch(beast); await new Promise((ok) => setTimeout(ok, 40)); // let the page say that it is loading
+  if (W && M.id === id) return; const { beast } = M.MAPS[id].STORY, props = await loadProps(id); await C?.fetch(beast); $('loadWhat').textContent = 'Switching the lamps off'; $('bar').firstElementChild.style.transform = 'scaleX(0.95)'; await new Promise((ok) => setTimeout(ok, 40)); // let the page say that it is loading
   W?.gone(); M.load(id); relight(); W = build(scene, props); if (C) { C.use(beast); C.other.home(); fresh(); warm(); }
 }
 let queue = Promise.resolve();
-const useMap = (id) => { queue = queue.then(async () => { busyMap = true; drawMenus(); try { await swap(id); } finally { busyMap = false; drawMenus(); } }); const now = queue; queue = queue.catch((e) => { console.error(e); $('note').textContent = $('blurb').textContent = `That building did not load: ${e.message}`; }); return now; };
+const useMap = (id) => { queue = queue.then(async () => { if (M.id === id && W) return; busyMap = true; drawMenus(); loading(id); try { await swap(id); } finally { busyMap = false; drawMenus(); loading(); } }); const now = queue; queue = queue.catch((e) => { console.error(e); $('note').textContent = $('blurb').textContent = `That building did not load: ${e.message}`; }); return now; };
 
 // ---------- cutscenes ----------
 const played = new Set();
@@ -107,7 +115,7 @@ function cut(names, after) {
   names.forEach((n) => played.add(n)); keys.clear(); soon = null;
   for (const k of ['drone', 'heart', 'chase']) loops[k]?.vol(0);
   film = {
-    shots, i: -1, t: 0, age: 0, after, cat: null, lamps: null, dark: false, W, C, g,
+    shots, i: -1, t: 0, age: 0, after, cat: null, wren: null, lamps: null, dark: false, W, C, g,
     play: (n, o = {}) => A.play(n, o), once: (k, when) => { k += film.i; if (!when || done.has(k)) return false; done.add(k); return true; },
     music: (on = true) => { box.m?.stop(); box.m = on ? A.play('musicbox', { loop: true, vol: 0.45, rate: 0.8 }) : null; },
     doors: (a) => { W.doors[0].rotation.y = a; W.doors[1].rotation.y = -a; W.haze.visible = a > 0.01; W.chain.visible = a < 0.01; },
@@ -142,7 +150,7 @@ function filmLook(dt) {
 // ---------- menus ----------
 function toMenu(first) {
   const crew = g.coop && !first; mode = 'menu'; show('menu', true); show('hud', false); show('slats', false); show('paper', false); show('solo', true); show('lobby', false);
-  $('play').textContent = first ? 'Go in alone' : 'Carry on'; $('restart').hidden = first; $('restart').textContent = crew ? 'Leave the crew' : 'Start over'; $('friends').hidden = !first; $('where').hidden = !first; drawMenus(); $('blurb').textContent = first ? M.STORY.blurb : crew ? 'The others are still in there. Nothing waits for you.' : 'Paused. It is waiting too.'; if (!first && !crew) A.sleep();
+  $('play').textContent = first ? 'Go in alone' : 'Carry on'; $('restart').hidden = first; $('restart').textContent = crew ? 'Leave the crew' : 'Start over'; $('quit').hidden = first || crew; $('friends').hidden = !first; $('where').hidden = !first; drawMenus(); $('blurb').textContent = first ? M.STORY.blurb : crew ? 'The others are still in there. Nothing waits for you.' : 'Paused. It is waiting too.'; if (!first && !crew) A.sleep();
 }
 function go() {
   A.wake(); vols(); show('menu', false); show('end', false); show('hud', true); mode = film ? 'scene' : 'play'; keys.clear(); last = performance.now(); startLoops();
@@ -178,7 +186,7 @@ $('mapC').onchange = () => { set.map = $('mapC').value; save(); N.choose({ map: 
 $('talk').onchange = () => { set.talk = $('talk').value; save(); N.choose({ talk: set.talk }); };
 const drawMic = () => { const v = Talk.voice; $('mic').textContent = v.on ? 'Turn my microphone off' : 'Turn my microphone on'; };
 const busy = async (what, text) => { set.name = $('who').value = N.cleanName($('who').value); save(); A.wake(); vols(); $('note').textContent = text; for (const b of $('door').querySelectorAll('button')) b.disabled = true; try { await what(); $('note').textContent = ''; } catch (e) { $('note').textContent = e.message; } for (const b of $('door').querySelectorAll('button')) b.disabled = false; drawLobby(); };
-$('friends').onclick = crewRoom; $('host').onclick = () => busy(async () => { await N.host(set.name, hooks); N.choose({ map: M.id, talk: set.talk }); }, 'Opening a crew');
+$('quit').onclick = () => quit(); $('friends').onclick = crewRoom; $('host').onclick = () => busy(async () => { await N.host(set.name, hooks); N.choose({ map: M.id, talk: set.talk }); }, 'Opening a crew');
 $('door').onsubmit = (e) => { e.preventDefault(); busy(() => N.join($('codeIn').value, set.name, hooks), 'Looking for your crew'); };
 $('back').onclick = () => toMenu(true); $('leave').onclick = () => quit(); $('start').onclick = () => N.start();
 $('copy').onclick = async () => { const link = `${location.origin}${location.pathname}?join=${net.code}`; try { await navigator.clipboard.writeText(link); $('note').textContent = 'Link copied. Send it to your friends.'; } catch { $('note').textContent = link; } };
@@ -204,6 +212,7 @@ addEventListener('keydown', (e) => {
   if (g.over) return;
   if (e.code === 'KeyM') { show('plan', $('plan').hidden); if (!$('plan').hidden) drawPlan($('planPic'), g); A.play('switch', { vol: 0.2, rate: 1.8 }); return; }
   if (g.you.down || g.you.out) { if (watching && ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyE'].includes(e.code)) { const up = G.active(g); watching = up[(up.indexOf(watching) + 1) % up.length]; } return; }
+  if (e.code === 'KeyF' && !g.you.cams && !g.you.torch && g.you.battery < 0.04) { A.play('switch', { vol: 0.3, rate: 0.6 }); say('The battery is flat.', 2.5); return; }
   if (e.code === 'KeyF' && !g.you.cams) { g.you.torch = !g.you.torch; A.play('switch', { vol: 0.5 }); }
   if (g.you.cams && ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) { g.you.cam = (g.you.cam + (e.code === 'KeyD' || e.code === 'ArrowRight' ? 1 : M.CAMS.length - 1)) % M.CAMS.length; A.play('noise', { vol: 0.25, rate: 1.4 }); }
   if (e.code === 'KeyE') { if (g.you.cams && twitch > performance.now()) return; G.use(g); }
@@ -219,6 +228,7 @@ const steps = ['step1', 'step2', 'step3'], // what each of them sounds like: nea
     squirrel: { calls: ['bug_01', 'bug_03'], low: 0.75, often: 0.05, roar: ['scream_02', 0.95], feet: ['step2', 1.7, 0.9, 0.7] },
     hush: { calls: ['snore', 'troll_02'], low: 0.55, often: 0.06, roar: ['troll_02', 0.42], feet: ['step1', 0.5, 0.9, 0.8] },
   }, its = () => VOICES[M.STORY.beast], roar = (o) => { const [n, rate] = its().roar; A.play(n, { vol: 2, rate, reach: 6, ...o }); };
+const foe = () => (g.doc.on ? g.doc : g.cat), awake = () => g.power || g.doc.on; // the one to be afraid of right now
 const any = (l) => l[Math.random() * l.length | 0];
 function react(e) {
   const c = g.cat, at = { x: c.x, z: c.z }, bay = { x: M.EXIT.x, z: M.EXIT.z + 0.5 };
@@ -235,6 +245,10 @@ function react(e) {
   else if (e.type === 'nope') A.play('switch', { vol: 0.3, rate: 0.6 });
   else if (e.type === 'burst') { A.play('roar_02', { ...at, vol: 2.5, rate: 0.62, reach: 6 }); A.play('scream_01', { ...at, vol: 1.2, rate: 0.55, reach: 6 }); A.play('sheet', { ...at, vol: 1.4 }); fear = 1; }
   else if (e.type === 'chase') roar(at);
+  else if (e.type === 'flat') { A.play('switch', { vol: 0.4, rate: 0.5 }); say('Your torch is flat. Take the batteries out of an old torch, or leave it off for a moment.', 6); }
+  else if (e.type === 'cell') { if (mine(e)) { g.you.battery = 1; A.play('switch', { vol: 0.6, rate: 1.4 }); say('Fresh batteries.', 2.5); } }
+  else if (e.type === 'warn') { A.play('noise', { ...M.INTERCOM, vol: 1.2, rate: 0.5, reach: 14 }); A.play('cough_01', { vol: 0.5, rate: 0.55, delay: 0.6 }); fear = 0.5; say(e.n === 1 ? '“Who is working in my dark?” asks the intercom. The intercom has no power.' : '“I am coming to see you now,” says the intercom. “Do keep still.”', 7); }
+  else if (e.type === 'doctor') { const go = () => { say(`Dr. Wren only walks in the dark, and he opens cabinets. Turn on the fuse box in the ${M.roomName(M.FUSE)}!`, 9); }; played.has('doctor') ? go() : cut(['doctor'], go); A.play('cough_01', { x: g.doc.x, z: g.doc.z, vol: 1.6, rate: 0.55, reach: 12 }); }
   else if (e.type === 'cower') A.play('bug_03', { ...at, vol: 1.4, rate: 1.3, reach: 5 });
   else if (e.type === 'flee') A.play('scream_02', { ...at, vol: 1.3, rate: 1.5, reach: 6 });
   else if (e.type === 'fetch') A.play('eat_01', { x: e.x, z: e.z, vol: 1.2, rate: 0.9, reach: 5 });
@@ -255,20 +269,20 @@ function react(e) {
   else if (e.type === 'opening') { A.play('metalslam', { ...bay, vol: 1.4 }); loops.motor = A.play('machine', { ...bay, loop: true, vol: 1.6, rate: 0.6, reach: 7 }); if (!played.has('opening')) cut(['opening'], () => roar({ x: g.cat.x, z: g.cat.z, reach: 12 })); }
   else if (e.type === 'open') { loops.motor?.stop(); loops.motor = null; A.play('slam', { ...bay, vol: 2, reach: 8 }); }
   else if (e.type === 'dead' && !mine(e)) { const p = G.who(g, e.who); A.play('scream_01', { x: p?.x ?? c.x, z: p?.z ?? c.z, vol: 1.6, rate: 0.7, reach: 8 }); say(`${named(e.who)} is down.`, 4); }
-  else if (e.type === 'dead') { if (g.coop && !g.host) g.you.down = G.DOWN_TIME; show('paper', false); if (mode === 'read') mode = 'play'; startScare(); }
+  else if (e.type === 'dead') { if (g.coop && !g.host) g.you.down = G.DOWN_TIME; show('paper', false); if (mode === 'read') mode = 'play'; startScare(e.how === 'doctor'); }
   else if (e.type === 'out') { for (const k of ['box', 'motor']) { loops[k]?.stop(); loops[k] = null; } tally = G.result(g); if (mode === 'menu') mode = 'play'; show('menu', false); N.over(); scare = null; cut(['outside', g.deaths ? 'caught' : 'clean'], () => finish(true)); }
 }
-function startScare() {
+function startScare(doc) {
   if (g.coop && mode !== 'play') return; // looking at the menu
-  scare = { t: 0 }; const y = g.you, a = y.cams || y.hide ? y.yaw : Math.atan2(-(g.cat.x - y.x), -(M.beside(y.x, y.z, g.cat.x, g.cat.z) - y.z));
+  scare = { t: 0, doc }; const y = g.you, o = doc ? g.doc : g.cat, a = y.cams || y.hide ? y.yaw : Math.atan2(-(o.x - y.x), -(M.beside(y.x, y.z, o.x, o.z) - y.z));
   y.cams = false; y.yaw = a; A.play('jumpscare', { vol: 0.9 }); A.play('scream_01', { vol: 0.9, rate: 0.6 }); A.play('roar_03', { vol: 1, rate: 0.5 }); show('hud', false); show('slats', false);
 }
 function finish(won) {
   mode = 'end'; document.exitPointerLock?.(); show('hud', false); show('slats', false); show('end', true);
   const m = Math.floor(g.time / 60), s = Math.floor(g.time % 60), [h, p, b] = [$('end').querySelector('h2'), $('end').querySelector('p'), $('end').querySelector('button')];
-  const T = M.STORY, k = g.deaths ? 1 : 0; h.textContent = won ? '' : any(T.lost);
+  const T = M.STORY, k = g.deaths ? 1 : 0; h.textContent = won ? '' : scare?.doc ? 'The Doctor will see you now' : any(T.lost);
   drawTally(won); if (won) { h.textContent = tally.hit ? 'Quota met' : `${G.money(g.quota - tally.total)} short`; }
-  p.textContent = won ? `${T.ends[k]}. ${m} min ${s} s, caught ${g.deaths} ${g.deaths === 1 ? 'time' : 'times'}. ${T.after[k]}` : `What you carried is lying where you were caught. ${T.tips[g.deaths % 2]}`;
+  p.textContent = won ? `${T.ends[k]}. ${m} min ${s} s, caught ${g.deaths} ${g.deaths === 1 ? 'time' : 'times'}. ${T.after[k]}` : `What you carried is lying where you were caught. ${scare?.doc ? `Dr. Wren comes when the power stays off too long. He opens cabinets. The fuse box is in the ${M.roomName(M.FUSE)}.` : T.tips[g.deaths % 2]}`;
   b.textContent = won ? (g.coop ? 'Back to the crew' : 'Go back in') : 'Try again'; for (const k of ['box', 'motor']) if (won || k === 'motor') { loops[k]?.stop(); loops[k] = null; }
   loops.chase?.vol(0); loops.heart?.vol(0);
   b.onclick = () => { if (won && g.coop) { crewRoom(); return; } if (won) { begin(); return; } G.retry(g); W.shutter.position.y = 1.5; scare = null; go(); };
@@ -311,7 +325,7 @@ function creatures(now, dt) {
     prop.position.set(c.x + (Math.random() - 0.5) * uneasy, 0, c.z + (Math.random() - 0.5) * uneasy); prop.rotation.y = c.yaw + (Math.random() - 0.5) * uneasy * 1.5;
     prop.scale.set(s * (1 + breath * 0.012), s * (1 + breath * 0.02), s * (1 + breath * 0.012));
     cat.act('idle', 0.6, 0);
-  } else if (scare) { cat.act('idle', 2.4, 0.05); jaw = 1; }
+  } else if (scare && !scare.doc) { cat.act('idle', 2.4, 0.05); jaw = 1; }
   else if (c.mode === 'burst') { cat.act('attack', 0.8, 0.1); jaw = 0.9; const k = Math.min(1, c.t * 3.2); cat.root.scale.set(k, k, k); }
   else if (c.act || c.mode === 'cower') cat.act(c.act || 'cower', c.rate || 1);
   else if (c.speed > 0.2) { cat.act('run', Math.min(2.6, Math.max(cat.slowest, c.speed / cat.pace))); jaw = c.jaw ?? (c.mode === 'chase' ? 0.65 : 0.12); }
@@ -320,6 +334,10 @@ function creatures(now, dt) {
   cat.update(dt, jaw);
   }
 
+  { const w = film ? film.wren && { ...film.wren, x: film.wren.x + dx, z: film.wren.z + dz } : g.doc.on || scare?.doc ? g.doc : null, v = C.wren; v.root.visible = !!w; if (w) {
+    const p = M.view(camera.position.x, camera.position.z, w); v.root.position.set(p.x, p.y, p.z); v.root.rotation.y = w.yaw; bake(v.own, p.x, p.z, p.y + 1.2);
+    if (scare?.doc) v.act('attack', 0.45, 0.05); else if (w.act || w.open > 0) v.act(w.act || 'attack', w.rate || 0.7); else if (w.speed > 0.2) v.act('run', Math.max(v.slowest, w.speed / v.pace)); else v.act('idle', 0.7); v.update(dt);
+  } }
   C.dummies.forEach((v, i) => { const d = g.dummies[i]; if (!d) { v.o.visible = false; return; } v.o.position.set(d.x, 0, d.z); v.o.rotation.y = d.yaw; if (d.moving) v.mix.update(dt * 1.25); bake(v.own, d.x, d.z); v.o.visible = Math.hypot(d.x - camera.position.x, d.z - camera.position.z) < 22; });
   if (Math.hypot(M.OTHER.x - camera.position.x, M.OTHER.z - camera.position.z) < 16) C.other.mix.update(dt * 0.5);
 }
@@ -362,7 +380,7 @@ function look(now, dt) {
   if (scare) {
     scare.t += dt; const s = scare.t, d = Math.max(0.92, 1.9 - s * 3.4), f = new V(-Math.sin(y.yaw), 0, -Math.cos(y.yaw));
     const px = y.hide ? y.hide.x + Math.sin(y.hide.yaw) * 0.6 : y.x, pz = y.hide ? y.hide.z + Math.cos(y.hide.yaw) * 0.6 : y.z;
-    const root = C.cat.root; const low = M.ground(px, pz); root.position.set(0, 0, 0); root.rotation.y = y.yaw; root.updateMatrixWorld(true); const h = C.cat.head.getWorldPosition(new V());
+    const from = scare.doc ? C.wren : C.cat, { root } = from; const low = M.ground(px, pz); root.position.set(0, 0, 0); root.rotation.y = y.yaw; root.updateMatrixWorld(true); const h = from.head.getWorldPosition(new V());
     h.y += low; camera.position.set(px, h.y - 0.1, pz); root.position.set(px + f.x * d - h.x, low, pz + f.z * d - h.z); root.updateMatrixWorld(true);
     const shake = 0.05 * Math.exp(-s * 0.6); camera.lookAt(px + f.x + (Math.random() - 0.5) * shake, h.y - 0.07 + (Math.random() - 0.5) * shake, pz + f.z + (Math.random() - 0.5) * shake); camera.rotateZ(Math.sin(s * 34) * 0.05);
     torch.position.copy(camera.position).add(new V(0.15, 0.3, 0)); torch.target.position.set(px + f.x, h.y, pz + f.z); torch.intensity = 5 + Math.random() * 3; spill.intensity = 0.5; spill.position.copy(camera.position); fear = 1; post.uniforms.fade.value = s > 1.35 ? 0 : 1;
@@ -378,7 +396,7 @@ function look(now, dt) {
   const fwd = camera.getWorldDirection(new V()), right = new V(Math.cos(y.yaw), 0, -Math.sin(y.yaw));
   torch.position.copy(camera.position).addScaledVector(right, 0.2).add(new V(0, -0.2, 0));
   const goal = camera.position.clone().addScaledVector(fwd, 6); torch.target.position.lerp(goal, Math.min(1, dt * 13)); if (torch.target.position.distanceTo(goal) > 5) torch.target.position.copy(goal);
-  const near = Math.hypot(g.cat.x - y.x, M.beside(y.x, y.z, g.cat.x, g.cat.z) - y.z), bad = g.power && !g.cat.fake && near < 9 && Math.random() < 0.09 ? 0.25 : 1, on = y.torch && !y.hide && !y.down && !y.out ? 1 : 0;
+  const o = foe(), near = Math.hypot(o.x - y.x, M.beside(y.x, y.z, o.x, o.z) - y.z), bad = (awake() && !o.fake && near < 9 && Math.random() < 0.09) || (y.battery < 0.15 && Math.random() < 0.05) ? 0.25 : 1, on = y.torch && !y.hide && !y.down && !y.out ? G.glow(y) ** 2.2 : 0; // steeper than the rule: the picture evens brightness out
   torch.intensity += (on * bad * 46 - torch.intensity) * Math.min(1, dt * 30); spill.intensity = on * 0.35; spill.position.copy(camera.position).addScaledVector(fwd, 0.6);
   const d = dust.material.uniforms; d.at.value.copy(camera.position); d.dir.value.copy(torch.target.position).sub(torch.position).normalize(); d.on.value = on; d.t.value = now * 0.001;
 }
@@ -387,9 +405,9 @@ const calm = () => !g.opening && !['chase', 'burst', 'search'].includes(g.cat.mo
 let hudKey = '', planAt = 0;
 // bag, crew and jobs: only touched when something changed
 function lists(now) {
-  const y = g.you, bag = G.bag(g, y), sold = g.loot.filter((l) => l.at === 'crate').length, tab = keys.has('Tab'), key = JSON.stringify([bag.map((l) => l.kind), sold, tab, g.jobs.map((j) => [j.who, j.n, j.done, tab && G.jobLine(g, j)]), g.coop && g.crew.map((p) => [p.name, !!p.down, p.out, (Talk.voice.level[p.seat] || 0) > 0.12]), Talk.voice.on, Talk.voice.muted]);
+  const y = g.you, bag = G.bag(g, y), sold = g.loot.filter((l) => l.at === 'crate').length, tab = keys.has('Tab'), left = Math.ceil(y.battery * 20) * 5, key = JSON.stringify([left, y.torch, bag.map((l) => l.kind), sold, tab, g.jobs.map((j) => [j.who, j.n, j.done, tab && G.jobLine(g, j)]), g.coop && g.crew.map((p) => [p.name, !!p.down, p.out, (Talk.voice.level[p.seat] || 0) > 0.12]), Talk.voice.on, Talk.voice.muted]);
   if (key === hudKey) return; hudKey = key; const el = (tag, text, cls = '') => Object.assign(document.createElement(tag), { textContent: text, className: cls });
-  $('bag').replaceChildren(...(bag.length ? bag.map((l) => el('span', lootName(l.kind))) : [el('span', 'Nothing tagged', 'none')]), el('small', `${bag.length} of ${bag.length + G.room(g, y)} carried. ${sold} in the crate.`));
+  $('bag').replaceChildren(...(bag.length ? bag.map((l) => el('span', lootName(l.kind))) : [el('span', 'Nothing tagged', 'none')]), el('small', `${bag.length} of ${bag.length + G.room(g, y)} carried. ${sold} in the crate.`), el('small', `Torch ${y.torch ? '' : 'off, '}${left}%`, left <= 25 ? 'low' : ''));
   $('crew').hidden = !g.coop; if (g.coop) $('crew').replaceChildren(...g.crew.map((p) => { const li = el('li', p.name + (p.down ? ', down' : p.out ? ', out' : ''), (Talk.voice.level[p.seat] || 0) > 0.12 && !p.down ? 'talks' : ''); li.style.color = INK[p.seat]; return li; }), el('small', !Talk.voice.on ? 'V turns your microphone on' : Talk.voice.muted ? 'Muted. V to talk' : 'Microphone on. V mutes'));
   const own = g.jobs.filter((j) => j.who === y.seat && !j.done); $('job').textContent = g.coop && own.length ? own.map((j) => `${G.JOBS[j.id]}: ${G.jobLine(g, j)}`).join('\n') : '';
   $('list').hidden = !tab; if (tab) $('list').replaceChildren(el('h2', `Quota ${G.money(g.quota)}`), ...g.jobs.map((j) => { const li = el('p', '', j.done ? 'done' : ''), me = j.who === y.seat; li.append(el('b', G.JOBS[j.id] + (g.coop ? `, ${named(j.who)}` : '')), j.done ? 'Done' : me || j.id !== 'list' ? G.jobLine(g, j) : `Only ${named(j.who)} knows what the buyer wants. Ask`); return li; }), el('small', `Each job done adds ${G.money(G.BONUS)}. Only what is in the crate, or on somebody who gets out, is sold.`));
@@ -406,17 +424,18 @@ function hud(now) {
   const idle = g.coop && !scare && (y.down || y.out); show('ghost', !!idle); if (idle) $('ghost').textContent = `${y.out ? 'You are out.' : `You are down. Back in Reception in ${Math.ceil(y.down)} s.`}${watching ? ` Watching ${watching.name}${G.active(g).length > 1 ? ', A or D for somebody else' : ''}.` : ''}${y.out && g.leave ? ` The van leaves in ${Math.ceil(g.leave)} s.` : ''}`; else if (g.leave && !y.out && !y.cams && now > lineEnd) $('line').textContent = `The van leaves in ${Math.ceil(g.leave)} s`;
 }
 function sound(dt) {
-  const y = eyesOf(), c = g.cat, d = Math.hypot(c.x - y.x, M.beside(y.x, y.z, c.x, c.z) - y.z), hunt = c.mode === 'chase' || c.mode === 'burst', near = g.power ? Math.max(0, 1 - d / 13) : 0;
+  const y = eyesOf(), c = foe(), d = Math.hypot(c.x - y.x, M.beside(y.x, y.z, c.x, c.z) - y.z), hunt = c === g.doc ? d < 9 : c.mode === 'chase' || c.mode === 'burst', near = awake() ? Math.max(0, 1 - d / 13) : 0;
   A.listen(camera.position.x, camera.position.y, camera.position.z, -Math.sin(y.yaw), -Math.cos(y.yaw)); if (mode !== 'play') return;
   dark -= dt; if (dark > 0) return; dark = 0.2;
   fear = Math.max(hunt ? 0.45 : 0, fear * 0.86); loops.drone?.vol(near * 0.5); loops.heart?.vol(near * (y.hide ? 1.4 : 0.8)); loops.heart?.rate(hunt ? 1.6 : 1); loops.chase?.vol(hunt ? 0.55 : 0); loops.box?.dull(); loops.motor?.dull();
+  if (g.doc.on && Math.random() < 0.035) A.play(any(['cough_01', 'breath']), { x: c.x, z: c.z, vol: 1.4, rate: 0.55, reach: 6 });
   if (g.power && c.mode !== 'pen' && (c.speed || M.STORY.beast === 'hush') && Math.random() < its().often) A.play(any(its().calls), { x: c.x, z: c.z, vol: 1.3, rate: its().low + Math.random() * 0.15, reach: 5 });
   if (c.fake && d < 5 && Math.random() < 0.06) A.play('breath', { x: c.x, z: c.z, vol: 0.7, rate: 0.6, reach: 2 });
 }
 // How far left and right the picture reaches on the plan: [direction, half angle]. Looking up or down widens it, up to all round
 const ahead = new V();
 function inFrame() { camera.getWorldDirection(ahead); const v = Math.tan(camera.fov * Math.PI / 360), deep = Math.hypot(ahead.x, ahead.z) - v * Math.abs(ahead.y); return deep < 0.15 ? [] : [Math.atan2(-ahead.x, -ahead.z), Math.min(Math.PI, Math.atan(v * camera.aspect / deep) + 0.2)]; }
-let catStep = 0;
+let catStep = 0, docStep = 0;
 // The rules move on. Alone, only while you are playing. In a crew, always: nobody can pause for the others
 function advance(now, dt) {
   if (g.coop ? mode === 'end' : mode !== 'play') return;
@@ -428,6 +447,7 @@ function advance(now, dt) {
   if (soon && g.coop && g.host && !film && !g.hold && now > lineEnd && calm()) { g.events.push({ type: 'scene', name: soon }); soon = null; }
   if (g.coop) N.sync(g, now); for (const e of g.events.splice(0)) react(e);
   const [foot, rate, hard, stride] = its().feet; if (g.cat.step - catStep > stride * (g.cat.mode === 'chase' ? 1.4 : 1) || g.cat.step < catStep) { catStep = g.cat.step; A.play(foot, { x: g.cat.x, z: g.cat.z, y: 0, vol: hard * (g.cat.mode === 'chase' ? 1.4 : 0.55), rate, reach: 4 }); }
+  if (g.doc.on && Math.abs(g.doc.step - docStep) > 0.75) { docStep = g.doc.step; A.play('step3', { x: g.doc.x, z: g.doc.z, y: 0, vol: 1.1, rate: 0.6, reach: 5 }); }
   if (g.opening && !film) W.shutter.position.y = 1.5 + g.shutter * 2.75 + (g.shutter < 1 ? Math.random() * 0.006 : 0); if (!g.opening && !film) W.shutter.position.y = 1.5;
 }
 // A hidden tab draws nothing, but the others are still playing
@@ -439,10 +459,10 @@ function frame(now) {
   if (net.role) { Talk.update(g.coop && mode !== 'end' && net.playing ? g : null, eyesOf()); if (mode === 'menu') for (const li of $('crewList').children) li.classList.toggle('talks', (Talk.voice.level[li.dataset.seat] || 0) > 0.12); }
   if (['play', 'menu', 'read', 'scene'].includes(mode)) {
     // a scene moves the actors first, so nothing shows up one frame late
-    const live = mode === 'play' || mode === 'scene' || g.coop ? dt : 0; if (film) look(now, g.coop ? Math.min(0.5, raw) : dt); lamps(now, dt); creatures(now, live); if (!film) look(now, dt); stare(); people(now, live); for (const l of loot) l.show(now, camera.position);
+    const live = mode === 'play' || mode === 'scene' || g.coop ? dt : 0; if (film) look(now, g.coop ? Math.min(0.5, raw) : dt); lamps(now, dt); creatures(now, live); if (!film) look(now, dt); stare(); people(now, live); for (const l of loot) l.show(now, camera.position); cells.forEach((o, i) => { const c = g.cells[i]; o.visible = !c.got && Math.hypot(c.x - camera.position.x, c.z - camera.position.z) < 14 && W.seen.has(M.roomAt(c.x, c.z)); });
     if (mode === 'end') return;
     const s = film?.shots[film.i], out = s?.from, eyeAt = camera.position; if (out) W.cull(out[0] + M.AT[s.in][0], out[1]); else W.cull(eyeAt.x, eyeAt.z, ...inFrame());
-    C.cat.detail(camera.position.distanceTo(C.cat.root.position)); if (!scare && !W.home.visible && !W.seen.has(M.roomAt(C.cat.root.position.x, C.cat.root.position.z))) C.cat.root.visible = false; g.dummies.forEach((d, i) => { if (!W.seen.has(M.roomAt(d.x, d.z))) C.dummies[i].o.visible = false; });
+    C.cat.detail(camera.position.distanceTo(C.cat.root.position)); if (!scare && !W.home.visible && !W.seen.has(M.roomAt(C.cat.root.position.x, C.cat.root.position.z))) C.cat.root.visible = false; if (!scare && !W.home.visible && !W.seen.has(M.roomAt(C.wren.root.position.x, C.wren.root.position.z))) C.wren.root.visible = false; g.dummies.forEach((d, i) => { if (!W.seen.has(M.roomAt(d.x, d.z))) C.dummies[i].o.visible = false; });
     const u = post.uniforms; u.time.value = now * 0.001 % 100; u.bright.value = set.bright; u.fear.value = fear; if (!scare) u.fade.value = Math.min(1, u.fade.value + dt * 0.8); draw(); pace(raw);
   }
 }
@@ -451,8 +471,8 @@ let sum = 0, count = 0;
 function pace(raw) { if (raw > 0.25) return; sum += raw; if (++count < 45) return; const ms = sum / count * 1000; sum = count = 0; const was = sharp; if (ms > 21) sharp = Math.max(0.45, sharp - 0.07); else if (ms < 17.2) sharp = Math.min(1, sharp + 0.02); if (Math.abs(was - sharp) > 0.001) size(); }
 
 try {
-  await Promise.all([loadProps(set.map), A.load().catch((e) => console.warn('No sound:', e.message))]);
+  loading(set.map); await Promise.all([loadProps(set.map), A.load().catch((e) => console.warn('No sound:', e.message))]);
   $('play').textContent = 'Waking it up'; await swap(set.map); g = G.newGame(); C = await loadCreatures(scene); await C.fetch(M.STORY.beast); C.use(M.STORY.beast); C.other.home(); fresh(); warm();
-  toMenu(true); { const code = new URLSearchParams(location.search).get('join'); if (code) { crewRoom(); $('codeIn').value = code.slice(0, 5).toUpperCase(); (set.name ? $('joinGo') : $('who')).focus(); } } renderer.setAnimationLoop(frame);
-  if (TEST) window.T = { useMap, A, inFrame, get g() { return g; }, G, M, get C() { return C; }, get W() { return W; }, camera, renderer, scene, go, set: (f) => f(g), get mode() { return mode; }, get film() { return film; }, cut, get sharp() { return sharp; }, cam: (n) => { g.you.cam = n; }, N, Talk, get loot() { return loot; }, get watching() { return watching; }, get tally() { return tally; }, get scare() { return scare; } };
-} catch (e) { console.error(e); $('play').textContent = 'Could not load'; $('blurb').textContent = `Something is missing: ${e.message}`; }
+  toMenu(true); { const code = new URLSearchParams(location.search).get('join'); if (code) { crewRoom(); $('codeIn').value = code.slice(0, 5).toUpperCase(); (set.name ? $('joinGo') : $('who')).focus(); } } renderer.setAnimationLoop(frame); loading(); for (const id in M.MAPS) new Image().src = `assets/art/load_${id}.webp`; // the next loading screen shows at once
+  if (TEST) window.T = { useMap, A, inFrame, get g() { return g; }, G, M, get C() { return C; }, get W() { return W; }, camera, renderer, scene, go, set: (f) => f(g), get mode() { return mode; }, get film() { return film; }, cut, get sharp() { return sharp; }, cam: (n) => { g.you.cam = n; }, N, Talk, get loot() { return loot; }, get watching() { return watching; }, get tally() { return tally; }, get cells() { return cells; }, get scare() { return scare; } };
+} catch (e) { console.error(e); loading(); $('play').textContent = 'Could not load'; $('blurb').textContent = `Something is missing: ${e.message}`; }
