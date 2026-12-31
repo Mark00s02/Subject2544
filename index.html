@@ -13,7 +13,11 @@
 <div id="slats" hidden></div>
 
 <div id="hud" hidden>
-  <p id="goal"></p>
+  <div id="goals"><p id="goal"></p><p id="job"></p></div>
+  <ul id="crew" hidden></ul>
+  <div id="bag"></div>
+  <article id="list" hidden></article>
+  <p id="ghost" hidden></p>
   <i id="dot"></i>
   <p id="prompt"></p>
   <p id="line"></p>
@@ -26,21 +30,36 @@
   <div class="tag">
     <h1>Subject <br>2544</h1>
     <p id="blurb">The toy that says what you say.</p>
-    <div id="buttons"><button id="play" disabled>Loading</button><button id="restart" hidden>Start over</button><button id="setup">Settings</button></div>
+    <div id="solo"><div id="buttons"><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="restart" hidden>Start over</button><button id="setup">Settings</button></div></div>
     <form id="settings" hidden>
       <label>Mouse speed <input id="sMouse" type="range" min="0.3" max="2.5" step="0.1"></label>
       <label>Volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
       <label>Brightness <input id="sBright" type="range" min="0.6" max="2" step="0.05"></label>
     </form>
+    <div id="lobby" hidden>
+      <form id="door">
+        <label>Your name <input id="who" maxlength="14" autocomplete="off" required></label>
+        <button type="button" id="host">Start a crew</button>
+        <label>Or join with a code <span><input id="codeIn" maxlength="5" autocomplete="off" spellcheck="false" required><button id="joinGo">Join</button></span></label>
+        <button type="button" id="back">Back</button>
+      </form>
+      <div id="room" hidden>
+        <p>Crew code <b id="code"></b> <button id="copy">Copy link</button></p>
+        <ul id="crewList"></ul>
+        <button id="start">Go in</button><p id="waitHost"></p>
+        <button id="mic">Turn my microphone on</button><button id="leave">Leave</button>
+      </div>
+      <p id="note" role="status"></p>
+    </div>
   </div>
   <dl id="keys">
     <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>run, and be heard</dd></div><div><dt>C or Ctrl</dt><dd>crouch, silent</dd></div>
-    <div><dt>E</dt><dd>use, read, hide</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
+    <div><dt>E</dt><dd>use, read, hide</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>Tab</dt><dd>jobs and quota</dd></div><div><dt>V</dt><dd>microphone, with friends</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
   </dl>
 </section>
 
 <section id="paper" hidden><article><h2></h2><p></p><small>E to put it back</small></article></section>
-<section id="end" hidden><div><h2></h2><p></p><button></button></div></section>
+<section id="end" hidden><div><h2></h2><ul id="tally" hidden></ul><p></p><button></button></div></section>
 <script type="module" src="main.js"></script>
 </body>
 </html>

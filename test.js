@@ -5,8 +5,9 @@ import * as M from './map.js';
 import * as G from './game.js';
 import { SIZE } from './sizes.js';
 import { SCENES } from './scenes.js';
+import * as L from './loot.js';
 
-const seeded = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const { seeded } = G;
 const face = (y, o) => { y.yaw = Math.atan2(-(o.x - y.x), -(o.z - y.z)); };
 
 // Every model exists
@@ -32,6 +33,11 @@ for (const q of [...M.PROPS, ...M.FAKES]) assert(M.roomAt(q.x, q.z), `${q.id} at
   M.HIDES.forEach((h, i) => reach(h, 'hide', `cabinet ${i} at ${h.x},${h.z}`));
   reach(M.FUSE, 'fuse', 'fuse box'); reach(M.DESK, 'cams', 'cameras'); reach(M.INTERCOM, 'intercom', 'intercom');
   for (const s of M.TAPE_SPOTS) { g.tapes = [{ ...s, got: false }]; reach(s, 'tape', `tape in ${s.room}`); }
+  g.tapes = []; M.world.penOpen = true; M.buildPaths(); // one lies in its pen
+  for (const [i, [x, z]] of L.SPOTS.entries()) { g.loot = [{ kind: 'jug_01', x, z, at: 'here' }]; reach({ x, z }, 'take', `valuable ${i} at ${x},${z}`); }
+  g.loot = [{ kind: 'jug_01', x: 0, z: 0, at: 0 }]; reach(M.CRATE, 'drop', 'sale crate'); M.world.penOpen = false; M.buildPaths();
+  for (const [x, z, y] of L.SPOTS) for (const o of [...M.TAPE_SPOTS, ...M.NOTES]) assert(Math.hypot(o.x - x, o.z - z) > 0.3, `a valuable lies in the same place as something else: ${x},${z},${y}`);
+  for (const k of Object.keys(L.KINDS)) assert(SIZE[k] && fs.existsSync(`assets/props/${k}.glb`), k);
   for (const r of Object.keys(M.ROOMS)) if (r !== 'lab') { // the middle of the lab is glass
     const a = M.ROOMS[r].at; assert(M.path(M.START.x, M.START.z, (a[0] + a[2] + 1) / 2, (a[1] + a[3] + 1) / 2), r); }
   M.world.penOpen = true; M.buildPaths();
@@ -83,6 +89,43 @@ console.log('played', runs.map((r) => `${r.out ? 'out' : 'stuck'} ${Math.round(r
 assert(runs.some((r) => r.deaths), '2544 never catches anyone');
 assert(runs.filter((r) => r.out).length >= 10, 'too hard: a walking robot should finish at least half');
 
+// A crew of robots: everybody does their job, carries valuables to the crate and gets out. They only hide while the shutter opens, so they get caught a lot.
+function crew(n, seed) {
+  const g = G.newGame(seeded(seed), Array.from({ length: n }, (_, seat) => ({ seat, name: `P${seat}` })), 0), dt = 1 / 30, all = [...g.crew], mem = all.map(() => ({ way: [], stuck: 0 })), has = (p, id) => g.jobs.find((j) => j.id === id).who === p.seat;
+  let ticks = 0; const seen = {};
+  while (g.over !== 'out' && ticks++ < 30 * 1500) {
+    if (g.over === 'dead') G.retry(g);
+    const free = g.loot.filter((l) => l.at === 'here'), done = !free.length || g.time > 420, claimed = new Set();
+    for (const [i, p] of all.entries()) {
+      if (p.down || p.out) continue; const m = mem[i], full = G.bag(g, p).length && (!G.room(g, p) || !free.length); g.you = p; g.host = true;
+      const near = () => { const l = free.filter((l) => !claimed.has(l)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; claimed.add(l); return l; };
+      const h = M.HIDES.filter((h) => h.x > 30 && h.z < 22 || h.x > 36)[i % 3] || M.HIDES[i], o = g.opening ? (g.shutter < 1 ? { x: h.outX, z: h.outZ } : { x: 41.5, z: 1 }) : !g.power && has(p, 'power') ? M.FUSE : g.power && has(p, 'tapes') && G.tapesLeft(g) ? g.tapes.find((t) => !t.got) : full ? M.CRATE : done && has(p, 'tapes') ? M.INTERCOM : near() || M.CRATE;
+      if (o !== m.o || !m.way.length || (ticks + i) % 15 === 0) { m.o = o; m.way = M.path(p.x, p.z, o.x, o.z) || []; }
+      while (m.way.length && Math.hypot(m.way[0][0] - p.x, m.way[0][1] - p.z) < 0.4) m.way.shift();
+      face(p, m.way.length ? { x: m.way[0][0], z: m.way[0][1] } : o); if (g.shutter === 1 && p.z < 4) face(p, { x: 41.5, z: 0 });
+      if (!g.opening && Math.hypot(o.x - p.x, o.z - p.z) < 1.7) { face(p, o); if (['fuse', 'tape', 'take', 'drop', 'intercom'].includes(G.target(g)?.kind)) G.use(g); }
+      if (g.opening && g.shutter < 1 && !p.hide && Math.hypot(h.outX - p.x, h.outZ - p.z) < 0.9) { face(p, h); if (G.target(g)?.kind === 'hide') G.use(g); }
+      if (p.hide && (!g.opening || g.shutter === 1 && Math.hypot(g.cat.x - p.x, g.cat.z - p.z) > 7)) G.use(g);
+      const { x, z } = p; g.host = false; G.step(g, dt, { forward: 1, run: g.cat.prey === p.seat && g.cat.mode === 'chase' }); m.stuck = Math.hypot(p.x - x, p.z - z) < 0.005 ? m.stuck + 1 : 0;
+      if (m.stuck > 60 && !p.hide) { p.x += 0.2 * Math.sin(ticks); p.z += 0.2 * Math.cos(ticks); M.collide(p, 0.3); }
+      assert(M.roomAt(p.x, p.z) || M.world.exitOpen, `P${i} left the building at ${p.x},${p.z}`);
+    }
+    g.host = true; g.you = { down: 1 }; G.step(g, dt, {}); g.you = all[0]; for (const e of g.events.splice(0)) seen[e.type] = (seen[e.type] || 0) + 1;
+    for (const l of g.loot) assert(l.at !== 'here' || M.roomAt(l.x, l.z), 'something fell through the wall');
+  }
+  const r = G.result(g); assert.equal(g.over, 'out', `a crew of ${n} cannot finish: ${JSON.stringify(seen)} ${JSON.stringify(g.cat)}`); assert(g.jobs.every((j) => n === 1 || all.some((p) => p.seat === j.who)));
+  return { n, time: Math.round(g.time), deaths: g.deaths, total: r.total, quota: g.quota, hit: r.hit, missed: r.missed };
+}
+const crews = [1, 1, 2, 3, 4, 5, 5, 5].map((n, i) => crew(n, 90 + i)); console.log('crews', crews.map((r) => `${r.n}: £${r.total} of £${r.quota}, ${r.time}s, caught ${r.deaths}, missed ${r.missed}`).join(' | '));
+assert(crews.filter((r) => r.hit).length >= 5, 'the quota is out of reach'); assert(crews.some((r) => r.n === 5 && r.deaths), 'a crew never gets caught');
+// Jobs: everybody gets one, a leaver's jobs and bag are not lost, only the right person can do them
+{
+  const g = G.newGame(seeded(7), [0, 1, 2, 3, 4].map((seat) => ({ seat, name: `P${seat}` })), 0); assert.equal(new Set(g.jobs.map((j) => j.who)).size, 5);
+  const e = G.who(g, g.jobs[0].who), other = g.crew.find((p) => p !== e); for (const p of [e, other]) { p.x = M.FUSE.x - 1; p.z = M.FUSE.z; }
+  G.act(g, other.seat, 'fuse', 0); assert(!g.power); g.loot[0].at = e.seat; G.gone(g, e.seat); assert.equal(g.loot[0].at, 'here'); assert(g.jobs.every((j) => G.who(g, j.who))); const n = G.who(g, g.jobs[0].who); n.x = M.FUSE.x - 1; n.z = M.FUSE.z; G.act(g, n.seat, 'fuse', 0); assert(g.power);
+  // too far away, nonsense numbers: ignored
+  G.act(g, n.seat, 'take', 1e9); G.act(g, n.seat, 'tape', -1); G.act(g, 99, 'drop', 0); assert.equal(G.tapesLeft(g), 4);
+}
 
 // Hiding works only when it did not see you go in
 for (const saw of [false, true]) {

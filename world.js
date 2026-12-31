@@ -6,6 +6,7 @@ import { SIZE } from './sizes.js';
 import { lightAt, lit } from './light.js';
 import * as art from './art.js';
 import { HOME } from './scenes.js';
+import { KINDS, lift, scale } from './loot.js';
 
 const V = THREE.Vector3;
 const texLoader = new THREE.TextureLoader();
@@ -78,7 +79,7 @@ function rooms(scene) {
 // ---------- furniture ----------
 export async function loadProps() {
   const loader = new GLTFLoader(), out = {};
-  const ids = [...new Set([...M.PROPS, ...M.FAKES].map((p) => p.id).concat('security_camera_01', 'wall_clock', 'fire_alarm', 'hanging_picture_frame_01', 'vintage_flashlight', 'industrial_wall_lamp'))];
+  const ids = [...new Set([...M.PROPS, ...M.FAKES].map((p) => p.id).concat('security_camera_01', 'wall_clock', 'fire_alarm', 'hanging_picture_frame_01', 'vintage_flashlight', 'industrial_wall_lamp', Object.keys(KINDS)))];
   await Promise.all(ids.map(async (id) => {
     const g = await loader.loadAsync(`assets/props/${id}.glb`); g.scene.updateMatrixWorld(true);
     const parts = []; g.scene.traverse((m) => { if (m.isMesh) parts.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material }); });
@@ -215,6 +216,23 @@ export async function build(scene, props) {
     const l = new THREE.Mesh(props.led[0].geo, W.tapeMat); l.scale.setScalar(0.3); l.position.set(0.091, 0.05, 0.032); g.add(l);
     g.scale.setScalar(1.5); g.position.set(t.x, t.y + 0.05, t.z); g.rotation.set(-Math.PI / 2 + 0.15, 0, t.x * 5 % 1.2 - 0.6, 'YXZ'); scene.add(g); return g;
   };
+  // things worth selling. Untouched ones catch the light now and then; tagged ones left on the floor carry a tag
+  const tagPic = texLoader.load('assets/art/tag.webp'); tagPic.colorSpace = THREE.SRGBColorSpace; const tagGeo = new THREE.PlaneGeometry(0.07, 0.153);
+  const glint = art.glint();
+  W.makeLoot = (l) => {
+    const g = new THREE.Group(), o = own(l.x, l.y + 0.3, l.z), k = scale(l.kind), body = new THREE.Group(); body.scale.setScalar(k); body.position.y = lift(l.kind); g.add(body);
+    for (const p of props[l.kind]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), o)); m.castShadow = m.receiveShadow = true; body.add(m); }
+    const s = SIZE[l.kind], tag = new THREE.Mesh(tagGeo, lit(new THREE.MeshStandardMaterial({ map: tagPic, transparent: true, alphaTest: 0.4, roughness: 0.9, side: THREE.DoubleSide }), o)); tag.position.set((s[0] + s[3]) / 2 * k, 0.1, s[5] * k + 0.03); tag.rotation.set(-0.35, 0, 0.3); g.add(tag);
+    const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: glint, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); star.position.set((s[0] + s[3]) / 2 * k, (s[4] - s[1]) * k * 0.8, s[5] * k); g.add(star);
+    g.rotation.y = l.turn * Math.PI / 180; scene.add(g);
+    const seed = (l.x * 7 + l.z * 3) % 4; let was = '';
+    return { g, show(now, eye) {
+      const d = Math.hypot(eye.x - l.x, eye.z - l.z); g.visible = l.at === 'here' && d < 14 && W.seen.has(M.roomAt(l.x, l.z)); if (!g.visible) return;
+      const key = `${l.x},${l.z},${l.y}`; if (key !== was) { was = key; g.position.set(l.x, l.y, l.z); const b = lightAt(l.x, l.y + 0.3, l.z); o.value.set(b[0], b[1], b[2]); } tag.visible = !!l.tagged;
+      const t = (now * 0.001 + seed) % 3.6, a = t < 0.5 ? Math.sin(t / 0.5 * Math.PI) : 0; star.visible = a > 0 && d < 9; star.scale.setScalar(0.05 + a * (0.1 + d * 0.012)); star.material.opacity = a * 0.7; star.material.rotation = t * 0.8;
+    } };
+  };
+  { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.22), std({ map: art.sign('Sale crate'), roughness: 0.7 }, M.CRATE.x, 1.5, 2.3)); s.position.set(M.CRATE.x - 0.22, 1.5, 2.03); scene.add(s); }
   // everything else fixed belongs to the room it is in
   const by = {}; for (const m of scene.children) { if (!m.isMesh) continue; const r = m.userData.room || (m.isInstancedMesh ? null : M.roomAt(m.position.x, m.position.z)); if (r) (by[r] ||= []).push(m); }
   for (const p of W.pen) by.lab.splice(by.lab.indexOf(p), 1);

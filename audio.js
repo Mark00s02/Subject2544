@@ -37,3 +37,4 @@ export function play(name, { x, z, y = 1.2, vol = 1, rate = 1, loop = false, del
     dull: () => low && low.frequency.setTargetAtTime(sees(x, z, ear.x, ear.z) ? 16000 : 750, ctx.currentTime, 0.15),
   };
 }
+export const context = () => ctx, output = () => master;

@@ -4,6 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneRig } from 'three/addons/utils/SkeletonUtils.js';
 import { lit, lightAt } from './light.js';
 import * as M from './map.js';
+import { glint, nametag } from './art.js';
+
+export const SUITS = ['#8f6a08', '#1f4a6e', '#6c706e', '#33562a', '#43305e'], INK = ['#f0b94a', '#7fbfe8', '#eef0ea', '#a3d676', '#c3a5ee'];
 
 const V = THREE.Vector3, SHELLS = 8;
 
@@ -59,7 +62,7 @@ function catHead(own, model) {
 }
 
 export async function loadCreatures(scene) {
-  const L = new GLTFLoader(), [cg, dg, og, hg] = await Promise.all(['copycat', 'dummy', 'darsh', 'head'].map((n) => L.loadAsync(`assets/chars/${n}.glb`)));
+  const L = new GLTFLoader(), [cg, dg, og, hg, wg, fg] = await Promise.all(['copycat', 'dummy', 'darsh', 'head', 'crew', '../props/vintage_flashlight'].map((n) => L.loadAsync(`assets/chars/${n}.glb`)));
   fur.value = await new THREE.TextureLoader().loadAsync('assets/tex/tiger_fur.webp'); fur.value.colorSpace = THREE.SRGBColorSpace; fur.value.wrapS = fur.value.wrapT = THREE.MirroredRepeatWrapping; fur.value.anisotropy = 4;
 
   // ---- 2544 ----
@@ -116,5 +119,21 @@ export async function loadCreatures(scene) {
   om.clipAction(og.animations[0]).play(); om.setTime(0.1); other.scale.multiplyScalar(0.33); other.updateMatrixWorld(true);
   const bb = new THREE.Box3(); other.traverse((m) => { if (m.isSkinnedMesh) { m.computeBoundingBox(); bb.union(m.boundingBox.clone().applyMatrix4(m.matrixWorld)); } });
   const holder = new THREE.Group(); holder.add(other); other.position.y -= bb.min.y; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; scene.add(holder);
-  return { cat, dummies, other: { mix: om, o: holder } };
+  // ---- the crew: one hazard suit, five colours ----
+  const cloth = await new THREE.TextureLoader().loadAsync('assets/tex/coverall_n.webp'); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(2.2, 2.2); cloth.anisotropy = 4;
+  const beam = glint(), crew = SUITS.map((color, i) => {
+    const o = new THREE.Group(), body = cloneRig(wg.scene), b = { value: new V() }, mix = new THREE.AnimationMixer(body), acts = {}; o.add(body); body.scale.multiplyScalar(0.93);
+    body.traverse((m) => { if (m.isMesh) { m.material = lit(new THREE.MeshStandardMaterial({ map: m.material.map, color, roughness: 0.7, normalMap: cloth, normalScale: new THREE.Vector2(3.2, 3.2) }), b); m.castShadow = true; m.frustumCulled = false; } });
+    for (const c of wg.animations) acts[c.name] = mix.clipAction(c); acts.Down.setLoop(THREE.LoopOnce).clampWhenFinished = true; acts.Idle.play();
+    const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); scene.add(tag);
+    const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: beam, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: '#ffe2b4' })); lamp.scale.setScalar(0.16); lamp.position.z = -0.17;
+    const held = new THREE.Group(), stick = fg.scene.clone(), hand = body.getObjectByName('handR'); stick.traverse((m) => { if (m.isMesh) { m.material = lit(m.material.clone(), b); m.castShadow = true; } }); stick.rotation.y = Math.PI; stick.position.y = -0.07; held.add(stick, lamp); o.add(held);
+    o.traverse((m) => { m.frustumCulled = false; }); tag.frustumCulled = false; o.visible = tag.visible = false; scene.add(o); // drawn once while loading, wherever they stand
+    let is = 'Idle', named = '';
+    return { o, tag, lamp, held, own: b, walked: 0,
+      hold(pitch) { o.updateMatrixWorld(true); hand.getWorldPosition(held.position); o.worldToLocal(held.position); held.position.y -= 0.07; held.rotation.x = Math.max(-0.7, Math.min(0.7, pitch)); },
+      name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, INK[i]); tag.material.needsUpdate = true; },
+      act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
+  });
+  return { cat, dummies, crew, other: { mix: om, o: holder } };
 }
