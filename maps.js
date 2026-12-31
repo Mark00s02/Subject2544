@@ -7,10 +7,10 @@ export const RISE = 3.4, UP = 40;
 // ---------- 1: the toy works. The other two borrow some of its rooms ----------
 const ROOMS = {
   lobby:    { name: 'Reception',      at: [17, 29, 28, 35], high: 3.2, wall: 'worn_plaster_wall', floor: 'checkered_pavement_tiles', dado: '#7d3b32', top: '#cdbf9f' },
-  hall:     { name: 'Play Hall',      at: [16, 14, 29, 24], high: 4.4, wall: 'worn_plaster_wall', floor: 'dirty_carpet', dado: '#3f6d70', top: '#d8c48c' },
-  class:    { name: 'Classroom',      at: [2, 22, 11, 31],  high: 3.2, wall: 'decrepit_wallpaper', floor: 'wood_floor_worn', dado: '#6f7f56', top: '#d9cfae' },
-  ward:     { name: 'Nap Ward',       at: [2, 13, 11, 19],  high: 3.0, wall: 'long_white_tiles', floor: 'interior_tiles', dado: '#9fb8ac', top: '#c9c8b8' },
-  canteen:  { name: 'Party Room',     at: [34, 22, 43, 31], high: 3.2, wall: 'worn_plaster_wall', floor: 'old_linoleum_flooring_01', dado: '#b0632f', top: '#d5b9a0' },
+  hall:     { name: 'Assembly Hall',      at: [16, 14, 29, 24], high: 4.4, wall: 'worn_plaster_wall', floor: 'dirty_carpet', dado: '#3f6d70', top: '#d8c48c' },
+  class:    { name: 'Testing Room',      at: [2, 22, 11, 31],  high: 3.2, wall: 'decrepit_wallpaper', floor: 'wood_floor_worn', dado: '#6f7f56', top: '#d9cfae' },
+  ward:     { name: 'Sick Bay',       at: [2, 13, 11, 19],  high: 3.0, wall: 'long_white_tiles', floor: 'interior_tiles', dado: '#9fb8ac', top: '#c9c8b8' },
+  canteen:  { name: 'Works Canteen',     at: [34, 22, 43, 31], high: 3.2, wall: 'worn_plaster_wall', floor: 'old_linoleum_flooring_01', dado: '#b0632f', top: '#d5b9a0' },
   store:    { name: 'Stockroom',      at: [34, 13, 43, 19], high: 3.4, wall: 'damaged_plaster', floor: 'garage_floor', dado: '#ffffff', top: '#ffffff' },
   security: { name: 'Security',       at: [31, 33, 37, 36], high: 2.7, wall: 'painted_concrete', floor: 'concrete_floor_worn_001', dado: '#ffffff', top: '#ffffff' },
   workshop: { name: 'Workshop',       at: [13, 2, 23, 8],   high: 3.4, wall: 'damaged_plaster', floor: 'wood_floor_worn', dado: '#c8b79b', top: '#e8dcc6' },
@@ -43,7 +43,7 @@ const PROPS = [
   p('metal_office_desk', 19.4, 31.6, 90), p('GreenChair_01', 18, 31.4, 100), p('desk_lamp_arm_01', 19.5, 30.95, 60, 0.88), p('rubber_duck_toy', 19.5, 32.3, 70, 0.79),
   p('portable_cassette_player', 19.6, 31.7, 60, 0.85), p('sofa_02', 26.6, 35.3, 180), p('WoodenTable_01', 26.6, 33.8, 4), p('GothicCabinet_01', 28.35, 30.4, -90),
   p('WetFloorSign_01', 21.2, 30.4, 25), p('standing_chalkboard_01', 25.3, 29.75, -12), p('concrete_cat_statue', 27.1, 33.8, 20, 0.55), p('metal_trash_can', 18.2, 34.9, 90), p('Barrel_01', 17.5, 29.6),
-  // Play Hall: the toys are bigger than you
+  // Assembly Hall: the toys are bigger than you
   p('horse_statue_01', 23, 19.4, 30, 0, 11), p('rubber_duck_toy', 17.6, 15.5, 60, 0, 4.6), p('rubber_duck_toy', 28.4, 23.4, -140, 0, 3.4), p('carved_wooden_elephant', 27.9, 15.7, -60, 0, 14),
   p('treasure_chest', 20.2, 14.6, 5), p('garden_gnome', 19, 23.9, 170, 0, 1.6), p('garden_gnome', 20, 24.1, 185, 0, 1.6), p('garden_gnome', 21, 23.95, 172, 0, 1.6),
   p('Rockingchair_01', 18.4, 20.6, 100, -0.1), p('round_wooden_table_01', 26.6, 20.4, 15, 0, 0.8), p('boombox', 26.6, 20.4, -100, 0.8), p('GothicCabinet_01', 16.7, 22.6, 90), p('GothicCabinet_01', 29.3, 16.9 + 4.6, -90),
@@ -53,10 +53,10 @@ const PROPS = [
   ...[3.6, 5.8, 8].flatMap((x) => [24.6, 26.7, 28.8].flatMap((z) => [p('SchoolDesk_01', x, z, 180), p('SchoolChair_01', x + 0.05, z - 0.75, (x * 37 + z * 13) % 24 - 12)])),
   p('standing_chalkboard_01', 4.4, 31.3, 172), p('standing_chalkboard_01', 5.7, 31.35, 184), p('ClassicConsole_01', 8.4, 31.3, 180), p('television_02', 8.1, 31.3, 176, 0.95), p('Shelf_01', 2.2, 26, 90), p('Shelf_01', 2.2, 27.2, 90),
   p('GothicCabinet_01', 11.25, 29.6, -90), p('painted_wooden_shelves', 10.7, 22.3, 0), p('garden_gnome', 11.4, 31.4, -140), p('cardboard_box_01', 2.7, 30.9, 30), p('cardboard_box_01', 2.7, 30.85, 12, 0.34),
-  // Nap Ward
+  // Sick Bay
   ...[3.3, 6.2, 9.1].map((x) => p('vintage_day_bed', x, 13.6, 0)), p('painted_wooden_nightstand', 4.75, 13.4), p('painted_wooden_nightstand', 7.65, 13.4), p('painted_wooden_nightstand', 10.6, 13.4),
   p('wheelchair_01', 9.6, 18.4, -150), p('wheelchair_01', 3.2, 16.4, 60), p('vintage_crutches_01', 11.7, 18.6, -90), p('GothicCabinet_01', 2.7, 18.6, 90), p('medical_box', 7.65, 13.4, 5, 0.62), p('industrial_storage_cart', 8, 19.2, 0, 0, 0.8), p('chemistry_set', 8, 19.2, 0, 1.1, 0.9),
-  // Party Room
+  // Works Canteen
   p('dining_table', 37.2, 27.4, 90), p('dining_table', 40.8, 27.4, 90), p('strawberry_chocolate_cake', 37.2, 27.7, 10, 0.88, 1.5), p('tea_set_01', 40.8, 27.2, 90, 0.88),
   ...chairs('plastic_monobloc_chair_01', [[36.1, 26.7, 90], [36, 28.1, 84], [38.3, 26.8, -90], [38.35, 28, -97], [39.7, 26.7, 92], [39.65, 28, 88], [41.95, 26.8, -88], [42, 28.1, -80]]),
   p('electric_stove', 35, 31.6, 180), p('electric_stove', 35.6, 31.6, 180), p('painted_wooden_cabinet', 36.8, 31.6, 180), p('vintage_microwave', 36.8, 31.6, 180, 1.18, 0.6), p('GothicCabinet_01', 43.35, 24, -90), p('metal_trash_can', 43.1, 30.6, 90), p('trashbag', 42.2, 31.4, 40), p('trashbag', 41.6, 31.5, 200), p('Television_01', 39, 31.4, 180, 0.76), p('painted_wooden_table', 39.2, 31.4, 0, 0, 0.8), p('boombox', 39.8, 31.4, 175, 0.77),
@@ -112,12 +112,13 @@ const LAMPS = [
 
 // Notes to read. y is the surface they lie on.
 const NOTES = [
-  { x: 19.3, z: 31.25, y: 0.8, turn: 80, title: 'Left at the front desk', text: 'You\'re the clearance crew? The wreckers come Monday, so what\'s worth money goes tonight.\n\nTag anything that will sell: clocks, brass, china. Carry it to the sale crate in the loading bay. We need {quota} or nobody gets paid. You\'ll hear what it fetched once you\'re out.\n\nThe front doors lock behind you. Leave by the bay shutter. It needs power: fuse box, {fuse}.\n\nDo NOT count the furniture. I mean it.\n\n– Pat, day shift' },
+  { x: 19.3, z: 31.25, y: 0.8, turn: 80, title: 'Left at the front desk', text: 'You\'re the clearance crew? The wreckers come Monday, so what\'s worth money goes tonight.\n\nTag anything that will sell: clocks, brass, china. Carry it to the sale crate in the loading bay. We need {quota} or nobody gets paid. You\'ll hear what it fetched once you\'re out.\n\nThe front doors lock behind you. Leave by the bay shutter. It needs power: fuse box, {fuse}. Do that FIRST. Nobody works in the dark in there. Don\'t ask me about the Doctor.\n\nDo NOT count the furniture. I mean it.\n\n– Pat, day shift' },
   { x: 43.35, z: 18.2, y: 1.0, turn: -90, title: 'Stockroom, inside the rack', text: 'Whoever is turning the power back on:\n\nThe pen in Observation is held by an electric lock. When the mains came back after the storm, the lock opened by itself for a second.\n\nA second was enough. We got it back in with a wheelchair and a birthday cake. Please don\'t ask.' },
   { x: 33.9, z: 2.95, y: 0.8, turn: 8, title: 'Observation log, 2544', text: 'Day 3. Repeats any word it hears.\nDay 9. Repeats footsteps.\nDay 16. We counted eleven chairs in here this morning. We own ten.\nDay 17. It breathes, if you watch long enough. It doesn\'t like being watched.\nDay 20. The cameras are not fooled. It only bothers to fool people.\n\n2543 still hasn\'t moved. We think it\'s afraid of its neighbour.\n\n– Dr. A. Wren' },
   { x: 36.95, z: 34.5, y: 0.8, turn: -80, title: 'Taped to the monitor', text: 'CHECK THE CAMERAS BEFORE YOU WALK INTO A ROOM.\n\nOn screen it looks like what it is.\n\nIf it\'s already after you: break its line of sight, THEN get in a cabinet. If it sees the door close, it knows how doors work.' },
-  { x: 39.75, z: 6.6, y: 0.0, turn: 40, title: 'Bay door: voice lock', text: 'The shutter opens for Dr. Wren\'s voice and nobody else\'s.\n\nShe recorded four tapes before she stopped coming in. Play all four into the intercom and it should be enough of her to pass.\n\nIt is loud and it is slow. Everything in the building will hear it.' },
+  { x: 39.75, z: 6.6, y: 0.0, turn: 40, title: 'Bay door: voice lock', text: 'The shutter opens for Dr. Wren\'s voice and nobody else\'s.\n\nHe recorded four tapes before he stopped coming up from his table. Play all four into the intercom and it should be enough of him to pass.\n\nIt is loud and it is slow. Everything in the building will hear it.' },
   { x: 5.9, z: 24.65, y: 0.89, turn: 170, title: 'A child\'s handwriting', text: 'copycat copycat sitting on the mat\ni said this and he said that\ni sat down and he sat too\nnow there\'s two chairs\nand one is\n\n(the rest has been chewed off)' },
+  { x: 32.2, z: 2.7, y: 0, turn: 30, title: 'Dr. Wren\'s notebook', text: '' }, // each building has its own page: stories.js
 ];
 
 // What can be tagged: x, z, height of the surface
@@ -136,26 +137,38 @@ const dress = (wall, floor, dado, top) => ({ wall, floor, dado, top });
 const HALLWAY = dress('worn_plaster_wall', 'old_linoleum_flooring_01', '#4d6157', '#c9bea2');
 
 function plan(id, name, about) {
-  const b = { id, name, about, ROOMS: {}, DOORS: [], PROPS: [], TAPE_SPOTS: [], FAKES: [], DUMMIES: [], CAMS: [], LAMPS: [], NOTES: [], SPOTS: [], PICS: [], MURALS: [], CLOCKS: [], ALARMS: [], AT: {}, STAIRS: null };
+  const b = { id, name, about, ROOMS: {}, DOORS: [], PROPS: [], TAPE_SPOTS: [], FAKES: [], DUMMIES: [], CAMS: [], LAMPS: [], NOTES: [], SPOTS: [], PICS: [], MURALS: [], SIGNS: [], CLOCKS: [], ALARMS: [], AT: {}, STAIRS: null };
   // A new room. `fill` gets a kit that measures u from the west wall and v from the north wall, in metres
   b.room = (key, title, at, high, look, fill = () => {}, more = {}) => {
     b.ROOMS[key] = { name: title, at, high, ...look, ...more }; b.AT[key] ||= [at[0], at[1]]; // scenes in a room of its own are measured from its corner
-    const [X, Z] = at, R = at[2] + 1, D = at[3] + 1, add = (q) => b.PROPS.push(q);
+    fill(kit(key));
+  };
+  const kit = (key) => {
+    const { at, high, way } = b.ROOMS[key], [X, Z] = at, R = at[2] + 1, D = at[3] + 1, add = (q) => b.PROPS.push(q);
     const by = (side) => (m, t, y = 0, s = 1) => { const back = -SIZE[m][2] * s + 0.04; add(p(m, side === 'w' ? X + back : side === 'e' ? R - back : X + t, side === 'n' ? Z + back : side === 's' ? D - back : Z + t, R90[side], y, s)); };
-    fill({ n: by('n'), s: by('s'), w: by('w'), e: by('e'), m: (m, u, v, turn = 0, y = 0, s = 1) => add(p(m, X + u, Z + v, turn, y, s)), wide: R - X, deep: D - Z,
+    return { n: by('n'), s: by('s'), w: by('w'), e: by('e'), m: (m, u, v, turn = 0, y = 0, s = 1) => add(p(m, X + u, Z + v, turn, y, s)), wide: R - X, deep: D - Z,
       lamp: (u, v, kind = 'm', power = 1) => b.LAMPS.push({ x: X + u, z: Z + v, y: high - 0.1, kind, power }), red: (u, v) => b.LAMPS.push({ x: X + u, z: Z + v, y: Math.min(2.7, high - 0.4), kind: 'e', power: 0.55 }),
       tape: (u, v, y) => b.TAPE_SPOTS.push({ room: key, x: X + u, z: Z + v, y }), loot: (...l) => l.forEach(([u, v, y]) => b.SPOTS.push([X + u, Z + v, y || 0])), dummy: (u, v) => b.DUMMIES.push([X + u, Z + v]),
       fake: (m, u, v, turn, s) => b.FAKES.push({ id: m, x: X + u, z: Z + v, turn, ...(s ? { s } : {}) }), cam: (u, v, to) => b.CAMS.push({ x: X + u, z: Z + v, y: high - 0.3, to: [X + to[0], 0.4, Z + to[1]] }), note: (u, v, y, turn, title, text) => b.NOTES.push({ x: X + u, z: Z + v, y, turn, title, text }),
-      pic: (side, t, i, w = 0.85) => b.PICS.push([side === 'w' ? X + 0.04 : side === 'e' ? R - 0.04 : X + t, side === 'n' ? Z + 0.04 : side === 's' ? D - 0.04 : Z + t, R90[side], i, w]), clock: (side, t) => b.CLOCKS.push({ x: side === 'w' ? X + 0.03 : side === 'e' ? R - 0.03 : X + t, z: side === 'n' ? Z + 0.03 : side === 's' ? D - 0.03 : Z + t, turn: R90[side], y: 2.4 }) });
+      pic: (side, t, i, w = 0.85) => b.PICS.push([side === 'w' ? X + 0.04 : side === 'e' ? R - 0.04 : X + t, side === 'n' ? Z + 0.04 : side === 's' ? D - 0.04 : Z + t, R90[side], i, w]), clock: (side, t) => b.CLOCKS.push({ x: side === 'w' ? X + 0.03 : side === 'e' ? R - 0.03 : X + t, z: side === 'n' ? Z + 0.03 : side === 's' ? D - 0.03 : Z + t, turn: R90[side], y: 2.4 }),
+      // a shop that is shut: shutter, and its name above
+      shop: (side, t, name, graffiti) => { const s = way ? 1.1 : 1.15; by(side)(graffiti ? 'shutter_win_g' : 'shutter_win', t, 0, s); b.SIGNS.push([side === 'w' ? X + 0.03 : side === 'e' ? R - 0.03 : X + t, side === 'n' ? Z + 0.03 : side === 's' ? D - 0.03 : Z + t, way ? 2.36 : 2.5, R90[side], name]); } };
+  };
+  // Changes a room that is there already: takes models out by name, puts others in
+  b.fit = (key, { drop = [], fill, plain, bright = 1, ...more }) => {
+    const [x0, z0, x1, z1] = b.ROOMS[key].at, here = (x, z) => x > x0 && x < x1 + 1 && z > z0 && z < z1 + 1;
+    Object.assign(b.ROOMS[key], more); b.PROPS = b.PROPS.filter((q) => !(drop.includes(q.id) && here(q.x, q.z))); b.LAMPS = b.LAMPS.map((l) => l.kind !== 'e' && here(l.x, l.z) ? { ...l, power: l.power * bright } : l); if (plain) b.MURALS = b.MURALS.filter(([x, z]) => !here(x, z));
+    fill?.(kit(key));
   };
   b.way = (key, title, at, fill, look = HALLWAY) => b.room(key, title, at, 2.8, look, fill, { way: true });
   // A room of the toy works, moved here with everything in it
   b.take = (key, dx, dz, more = {}) => {
     const r = ROOMS[key], [x0, z0, x1, z1] = r.at, here = (x, z) => x > x0 - 0.3 && x < x1 + 1.3 && z > z0 - 0.3 && z < z1 + 1.3, to = { PROPS, TAPE_SPOTS, FAKES, LAMPS, NOTES, CLOCKS, ALARMS };
-    b.ROOMS[key] = { ...r, at: [x0 + dx, z0 + dz, x1 + dx, z1 + dz], ...more }; b.AT[key] = [dx, dz];
+    b.ROOMS[key] = { ...r, at: [x0 + dx, z0 + dz, x1 + dx, z1 + dz] }; b.AT[key] = [dx, dz];
     for (const [k, list] of Object.entries(to)) for (const q of list) if (here(q.x, q.z)) b[k].push({ ...q, x: q.x + dx, z: q.z + dz });
     for (const c of CAMS) if (here(c.x, c.z)) b.CAMS.push({ ...c, x: c.x + dx, z: c.z + dz, to: [c.to[0] + dx, c.to[1], c.to[2] + dz] });
     for (const [k, list] of Object.entries({ DUMMIES, SPOTS, PICS, MURALS })) for (const [x, z, ...q] of list) if (here(x, z)) b[k].push([x + dx, z + dz, ...q]);
+    b.fit(key, more);
   };
   // Stairs: 5 wide, 8 deep. Up on the east side, a landing at the north end, up again on the west side. Exists on both floors
   b.stairs = (x, z) => {
@@ -222,7 +235,7 @@ const library = (k) => {
   k.note(2.95, 3.6, 0.6, -20, 'Slip inside a library book', 'Returned late: "What Shall We Call It?", a picture book.\n\nEvery page used to say "What does the cat say?" and then leave a space for the child.\n\nThe spaces have been filled in. It is not a child\'s writing. The last page asks what YOU say.\n\nTake it off the shelf, please.');
 };
 const parlour = (k) => {
-  k.s('sofa_02', 3.6); k.m('WoodenTable_01', 3.6, 5.8, 4); k.m('ArmChair_01', 1.6, 5.5, 75); k.m('ArmChair_01', 5.7, 5.4, -70); k.e('vintage_cabinet_01', 2.4); k.n('vintage_grandfather_clock_01', 0.8); k.n('GothicCommode_01', 5.8); k.m('mantel_clock_01', 5.5, 0.35, 0, 1.21); k.s('GothicCabinet_01', 1.15); k.m('spinning_wheel_01', 0.9, 4.7, 60); k.m('chinese_screen_panels', 5.7, k.deep - 0.4, 188); k.w('ornate_mirror_01', 1.2, 1.7, 1.3);
+  k.s('sofa_02', 3.6); k.m('WoodenTable_01', 3.6, 5.8, 4); k.m('ArmChair_01', 1.6, 5.5, 75); k.m('modern_arm_chair_01', 5.5, 5.4, -70); k.e('vintage_cabinet_01', 2.4); k.n('vintage_grandfather_clock_01', 0.8); k.n('GothicCommode_01', 5.8); k.m('mantel_clock_01', 5.5, 0.35, 0, 1.21); k.s('GothicCabinet_01', 1.15); k.m('spinning_wheel_01', 0.9, 4.7, 60); k.m('chinese_screen_panels', 5.7, k.deep - 0.4, 188); k.w('ornate_mirror_01', 1.2, 1.7, 1.3);
   k.lamp(3.5, 2.6); k.lamp(3.5, 6, 'f'); k.red(2.6, 0.15); k.tape(3.3, 5.8, 0.57); k.loot([4, 5.8, 0.56], [6.15, 0.35, 1.21], [6.5, 6.6, 0]); k.cam(6.6, 0.4, [3, 5.6]); k.pic('s', 3.7, 3, 1.1); k.fake('ArmChair_01', 2.6, 3, 160); k.fake('spinning_wheel_01', 5.2, 3.9, -40);
 };
 const theatre = (k) => {
@@ -259,15 +272,28 @@ const corridor = (...parts) => (k) => { const long = k.wide > k.deep, n = Math.m
   if (long) { k.cam(n - 0.4, 0.3, [n - 13, 1.4]); if (n > 24) k.cam(0.4, 1.7, [13, 0.7]); } else k.cam(1.7, n - 0.4, [0.8, n - 12]);
   for (const f of parts) f(k, at); };
 
+const benches = (k) => { k.n('old_drill_press', 4.5); k.m('tool_cart', 7.3, 3.3, 82); k.e('portable_welding_cart', 3.3); k.m('bench_vice_01', 5.2, 3.7, 90, 0.92); k.m('metal_toolbox', 3.6, 0.4, 10); k.w('ladder_sectioned_01', 2.4); };
+
 // ---------- the toy works, with an upper floor ----------
 function works() {
   const b = plan('works', 'The toy works', 'two floors');
-  Object.assign(b.ROOMS, ROOMS); for (const id of ['north', 'west', 'east', 'south']) b.ROOMS[id] = { ...ROOMS[id], way: true };
+  Object.assign(b.ROOMS, ROOMS); for (const id of ['north', 'west', 'east', 'south']) b.ROOMS[id] = { ...ROOMS[id], way: true }; for (const id in ROOMS) b.ROOMS[id] = { ...b.ROOMS[id] };
   for (const [k, list] of Object.entries({ DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, CLOCKS, ALARMS })) b[k].push(...list);
   for (const id of ['lobby', 'hall', 'lab', 'bay', 'security', 'west', 'north']) b.AT[id] = [0, 0];
+  const brick = dress('painted_brick', 'concrete_floor_worn_001', '#54695e', '#cfc9b4'), hang = ['hanging_industrial_lamp', 0.7];
+  b.fit('hall', { ...dress('factory_brick', 'garage_floor', '#a39b8c', '#ffffff'), high: 5.6, light: ['hanging_industrial_lamp', 1], bright: 2.2, drop: ['Rockingchair_01', 'sofa_02', 'round_wooden_table_01', 'painted_wooden_chair_01', 'Shelf_01'], fill(k) {
+    k.m('overhead_crane', 7, 5.4, 0, 4.26, 1.08); k.m('airduct_run', 2.2, 2, 0, 5.2); k.n('old_drill_press', 1.4); k.n('old_drill_press', 2.4); k.m('metal_stool_01', 1.6, 1.5);
+    k.m('painted_wooden_table', 10, 0.65, 0, 0, 0.86); k.m('bench_vice_01', 9.1, 0.75, 0, 0.92); k.m('metal_toolbox', 10.9, 0.6, -20, 0.83); k.m('garden_gnome', 9.7, 0.55, 10, 0.83); k.m('garden_gnome', 10.15, 0.6, -24, 0.83);
+    k.m('painted_wooden_table', 10.6, 6.4, 0, 0, 0.84); k.m('old_military_compressor', 2.2, 6.9, 100); k.e('pipe_stack', 0.6); k.e('pipe_stack', 0.6, 2.8); k.e('pipe_elbow', 1.1); k.e('utility_box_02', 3.1); k.w('pipe_stack', 1.2); k.w('pipe_stack', 1.2, 2.8); k.m('barrel_03', 1, 10.5); } });
+  b.fit('class', { ...brick, fill(k) { k.n('pipe_elbow', 4.6); k.n('pipe_stack', 6.4); k.w('utility_box_01', 1); } });
+  b.fit('canteen', { ...dress('painted_brick', 'old_linoleum_flooring_01', '#b0632f', '#d5c5b0'), fill(k) { k.n('steel_frame_shelves_03', 3.7); k.m('industrial_pastic_container', 3.2, 0.4, 90, 0.94); } });
+  b.fit('store', { ...dress('factory_wall', 'garage_floor', '#ffffff', '#ffffff'), light: hang, fill(k) { for (const [v, y, t] of [[3.2, 0, 4], [3.24, 0.18, -8], [3.18, 0.36, 10], [4.1, 0, 84]]) k.m('cement_bag', 8.7, v, t, y); k.m('propane_tank', 4.65, 0.35); k.m('propane_tank', 5.03, 0.4, 50); k.s('ladder_sectioned_01', 3.5); } });
+  b.fit('workshop', { ...dress('factory_brick', 'concrete_floor_worn_001', '#c9c2b4', '#ffffff'), light: hang, fill: benches }); b.fit('bay', { wall: 'factory_wall' });
+  b.fit('west', { ...brick, fill(k) { k.w('pipe_stack', 5.5, 0, 0.99); k.w('pipe_elbow', 12.2); k.e('pipe_stack', 5.3, 0, 0.99); } }); b.fit('south', { ...brick, fill(k) { k.n('pipe_stack', 3, 0, 0.99); k.n('pipe_stack', 3.3, 0, 0.99); k.s('pipe_elbow', 11.4); } });
+  b.fit('east', { ...brick, fill(k) { k.e('pipe_stack', 9, 0, 0.99); k.e('pipe_stack', 9.3, 0, 0.99); } }); b.fit('north', { ...brick, fill(k) { k.m('airduct_run', 21.1, 0.63, 90, 2.5); k.m('airduct_run', 26.54, 0.63, 90, 2.5); k.n('pipe_stack', 13.4, 0, 0.99); k.n('pipe_elbow', 14.4); } });
   b.stairs(7, 4); const u = UP;
-  b.way('upper', 'Upstairs Corridor', [2, 13 + u, 33, 14 + u], corridor((k) => { k.m('wheelchair_01', 12.6, 0.6, 100); k.m('cardboard_box_01', 24.5, 1.6, 20); k.m('SchoolChair_01', 31.4, 0.5, -60); k.m('korean_fire_extinguisher_01', 19.5, 0.2, 0); k.loot([1, 0.6, 0], [22.6, 0.5, 0]); k.red(31.85, 1); k.red(8, 0.15); k.fake('wheelchair_01', 26.6, 0.7, 80); k.pic('n', 17.6, 2, 0.8); k.pic('s', 9.2, 1, 0.8); }), dress('worn_plaster_wall', 'dark_wooden_planks', '#5b4a3c', '#c9b68e'));
-  b.room('dolls', 'Doll Room', [2, 16 + u, 11, 23 + u], 3, dress('decrepit_wallpaper', 'dark_wooden_planks', '#a77a78', '#dcc3ae'), dolls);
+  b.way('upper', 'Upstairs Corridor', [2, 13 + u, 33, 14 + u], corridor((k) => { k.m('wheelchair_01', 12.6, 0.6, 100); k.m('cardboard_box_01', 24.5, 1.6, 20); k.m('SchoolChair_01', 31.4, 0.5, -60); k.m('korean_fire_extinguisher_01', 19.5, 0.2, 0); k.loot([1, 0.6, 0], [22.6, 0.5, 0]); k.red(31.85, 1); k.red(8, 0.15); k.fake('wheelchair_01', 26.6, 0.7, 80); k.pic('n', 17.6, 2, 0.8); k.pic('s', 9.2, 1, 0.8); k.m('airduct_run', 11.05, 0.63, 90, 2.5); k.m('airduct_run', 23.05, 0.63, 90, 2.5); k.n('pipe_stack', 21.2, 0, 0.99); }), brick);
+  b.room('dolls', 'Doll Room', [2, 16 + u, 11, 23 + u], 3, dress('painted_brick', 'dark_wooden_planks', '#a77a78', '#dcc3ae'), dolls);
   b.room('dorm', 'Night Shift Beds', [13, 16 + u, 22, 23 + u], 3, dress('painted_brick', 'dark_wooden_planks', '#ffffff', '#ffffff'), dorm);
   b.room('offices', 'Offices', [24, 16 + u, 33, 23 + u], 3, dress('worn_plaster_wall', 'dirty_carpet', '#6b6a45', '#d3c79d'), offices);
   b.room('archive', 'Archive', [13, 4 + u, 22, 11 + u], 3.2, dress('green_rough_planks', 'dark_wooden_planks', '#cfd2c0', '#e6e4d2'), archive);
@@ -277,43 +303,51 @@ function works() {
 }
 // ---------- the shop: one floor, no long way round ----------
 function shop() {
-  const b = plan('shop', 'The toy shop', 'one floor'), wood = dress('green_rough_planks', 'herringbone_parquet', '#c6cdbb', '#efe8d4');
-  b.take('lobby', -8, 0, { name: 'Shop Entrance', ...dress('decrepit_wallpaper', 'marble_tiles', '#6d2f33', '#d8bf98') }); b.take('hall', -8, 0, { name: 'Shop Floor', ...dress('worn_plaster_wall', 'herringbone_parquet', '#8a3a30', '#e0c98f') }); b.take('security', -8, 0);
-  b.take('lab', -6, 0, { name: 'Display Room' }); b.take('bay', -37, 0, { wall: 'red_brick_03' }); b.take('workshop', -5, 0, { name: 'Repair Shop', wall: 'red_brick_03', dado: '#ffffff', top: '#ffffff' }); b.take('canteen', -8, 0, { name: 'Tea Room', ...dress('decrepit_wallpaper', 'marble_tiles', '#54707a', '#d9c7a6') });
+  const b = plan('shop', 'The toy shop', 'one floor'), wood = dress('green_rough_planks', 'laminate_floor_02', '#c6cdbb', '#efe8d4'), arcade = dress('white_wall', 'terrazzo_tiles', '#a8705a', '#eadcc0');
+  b.take('lobby', -8, 0, { name: 'Mall Entrance', bright: 1.4, ...dress('white_wall', 'terrazzo_tiles', '#8a3a30', '#e6d3b0'), drop: ['Barrel_01'], fill(k) { k.n('planter_box_02', 2.5); k.m('mall_tree', 2.5, 0.75, 40, 0.3, 0.95); k.e('korean_public_payphone_01', 3.1, 1.05); } }); b.take('hall', -8, 0, { name: 'Atrium', bright: 1.9, ...dress('white_wall', 'large_floor_tiles_02', '#8a3a30', '#ecdcb4'), drop: ['Rockingchair_01', 'sofa_02', 'round_wooden_table_01', 'painted_wooden_chair_01', 'Shelf_01', 'garden_gnome'], fill(k) {
+    k.shop('n', 1.9, 'Halloway Records'); k.shop('w', 2, 'Pearl & Daughter', true); k.shop('e', 1.7, 'The Shoe Rooms'); k.shop('s', 2, 'Sweet Counter'); k.shop('s', 4.6, 'Linens', true); k.shop('s', 9.6, 'Lamp & Shade'); k.shop('s', 12.3, 'Photo Hour');
+    k.m('metal_office_desk', 10.6, 6.4, 0); k.m('planter_box_02', 5.3, 2); k.m('mall_tree', 5.3, 2, 20, 0.3, 1.05); k.m('planter_box_02', 8.8, 8.5, 90); k.m('mall_tree', 8.8, 8.5, 130, 0.3, 1.1); k.m('mall_bench', 10.9, 8.3, 180); k.e('korean_public_payphone_01', 3.4, 1.05); } }); b.take('security', -8, 0);
+  b.take('lab', -6, 0, { name: 'Display Room' }); b.take('bay', -37, 0, { wall: 'red_brick_03' }); b.take('workshop', -5, 0, { name: 'Repair Shop', wall: 'red_brick_03', dado: '#ffffff', top: '#ffffff', fill: benches }); b.take('canteen', -8, 0, { name: 'Food Court', ...dress('rounded_square_tiled_wall', 'terrazzo_tiles', '#b9583a', '#efe6cf'), fill(k) { k.n('CoffeeCart_01', 3.4); k.m('cafe_table', 6.3, 1.6, 90); k.m('cafe_table', 1.3, 7, 8); k.m('potted_plant_01', 9.45, 3.6); } });
   b.AT.north = [0, 0]; b.AT.west = [10, 0];
-  b.way('north', 'Back Corridor', [2, 10, 43, 11], corridor((k) => { k.m('hand_truck', 7.6, 0.4, 20); k.m('cardboard_box_01', 20.6, 0.4, 30); k.m('cardboard_box_01', 28.4, 1.6, 80); k.m('korean_fire_extinguisher_01', 34.5, 0.2, 0); k.loot([0.7, 1.5, 0], [31, 0.5, 0]); k.red(41.85, 1); k.red(12, 0.15); k.fake('cardboard_box_01', 17, 1.6, 10); k.pic('n', 14, 2, 0.8); k.pic('n', 26.6, 3, 1); }));
-  b.way('west', 'Long Corridor', [23, 12, 24, 27], corridor((k) => { k.m('wheelchair_01', 0.5, 12.2, 170); k.loot([1.6, 9, 0]); k.red(1.85, 3); k.red(0.15, 9); k.fake('SchoolChair_01', 1.4, 1.2, -80); k.pic('w', 3.4, 1, 0.8); k.pic('e', 8, 0, 0.8); }));
-  b.way('front', 'Front Corridor', [2, 26, 22, 27], corridor((k) => { k.m('metal_trash_can', 16.6, 0.4, 0); k.m('trashbag', 19.6, 1.6, 40); k.loot([8, 1.6, 0]); k.red(0.15, 1); k.red(11, 0.15); k.fake('trashbag', 5.6, 0.4, 70); k.pic('s', 4, 2, 0.8); }));
+  b.way('north', 'Service Corridor', [2, 10, 43, 11], corridor((k) => { k.s('pipe_stack', 26.4, 0, 0.99); k.s('pipe_stack', 26.7, 0, 0.99); k.n('utility_box_01', 24.6); k.m('hand_truck', 7.6, 0.4, 20); k.m('cardboard_box_01', 20.6, 0.4, 30); k.m('cardboard_box_01', 28.4, 1.6, 80); k.m('korean_fire_extinguisher_01', 34.5, 0.2, 0); k.loot([0.7, 1.5, 0], [31, 0.5, 0]); k.red(41.85, 1); k.red(12, 0.15); k.fake('cardboard_box_01', 17, 1.6, 10); k.pic('n', 14, 2, 0.8); k.pic('n', 26.6, 3, 1); }), dress('painted_concrete', 'concrete_floor_worn_001', '#8f9a94', '#ffffff'));
+  b.way('west', 'Shopping Arcade', [23, 12, 24, 27], corridor((k) => { k.m('wheelchair_01', 0.5, 12.2, 170); k.loot([1.6, 9, 0]); k.red(1.85, 3); k.red(0.15, 9); k.fake('SchoolChair_01', 1.4, 1.2, -80); k.shop('w', 1.8, 'Gloves & Hats'); k.shop('w', 4.4, 'Miss Maud', true); k.shop('w', 10.4, 'Keys Cut'); k.shop('w', 12.8, 'Pets', true); k.shop('e', 1.6, 'Tobacco'); k.shop('e', 8, 'Wool Shop'); k.shop('e', 10.5, 'Travel'); }), arcade);
+  b.way('front', 'Front Arcade', [2, 26, 22, 27], corridor((k) => { k.m('metal_trash_can', 16.6, 0.4, 0); k.m('trashbag', 19.6, 1.6, 40); k.loot([8, 1.6, 0]); k.red(0.15, 1); k.red(11, 0.15); k.fake('trashbag', 5.6, 0.4, 70); k.pic('s', 4, 2, 0.8); k.m('potted_plant_01', 10.8, 1.6); k.shop('n', 5, 'Bridal'); k.shop('n', 8.2, 'Shaves', true); k.shop('n', 16, 'Umbrellas'); k.shop('n', 18.6, 'Coins & Stamps', true); k.shop('s', 6.8, 'Hosiery'); k.shop('s', 9.2, 'Fancy Goods'); k.shop('s', 16.6, 'Clock House'); k.shop('s', 19.1, 'To Let', true); }), arcade);
   b.room('stock', 'Stockroom', [33, 2, 43, 8], 3.4, dress('damaged_plaster', 'garage_floor', '#ffffff', '#ffffff'), stock);
-  b.room('dolls', 'Doll Room', [26, 13, 35, 19], 3, dress('decrepit_wallpaper', 'dark_wooden_planks', '#8c6f8f', '#dcc3ae'), dolls);
-  b.room('library', 'Book Room', [37, 13, 43, 22], 3.2, wood, library);
-  b.room('parlour', 'Parlour', [37, 24, 43, 31], 3, dress('decrepit_wallpaper', 'herringbone_parquet', '#7c5a3a', '#cdb98c'), parlour);
-  b.room('theatre', 'Lantern Room', [2, 13, 6, 24], 3, dress('painted_brick', 'dirty_carpet', '#8d6f78', '#b79aa0'), theatre);
+  b.room('dolls', 'Toy Store', [26, 13, 35, 19], 3, dress('white_wall', 'laminate_floor_02', '#8c6f8f', '#ecd8b8'), dolls);
+  b.room('library', 'Bookshop', [37, 13, 43, 22], 3.2, wood, library);
+  b.room('parlour', 'Furniture Store', [37, 24, 43, 31], 3, dress('white_wall', 'laminate_floor_02', '#7c5a3a', '#dcc9a0'), parlour);
+  b.room('theatre', 'Picture House', [2, 13, 6, 24], 3, dress('painted_brick', 'dirty_carpet', '#7a3038', '#9c6a66'), theatre);
   b.DOORS.push([4, 9, 5, 9, 'bay'], [12, 9, 13, 9, 'workshop'], [24, 9, 25, 9, 'lab'], [37, 9, 38, 9, 'stock'], [14, 12, 15, 13, 'hall'], [14, 25, 15, 25, 'hall'], [7, 18, 7, 19, 'hall'], [22, 18, 22, 19, 'hall'], [14, 28, 15, 28, 'lobby'], [21, 33, 22, 34, 'security'],
     [25, 25, 25, 26, 'canteen'], [25, 16, 25, 17, 'dolls'], [32, 20, 33, 21, 'dolls'], [40, 12, 41, 12, 'library'], [36, 15, 36, 16, 'library'], [40, 23, 41, 23, 'parlour'], [36, 26, 36, 27, 'parlour'], [3, 25, 4, 25, 'theatre']);
-  b.NEST = { x: 4.2, z: 22.6 }; b.FUSE = { x: 43.6, z: 5, y: 1.5 }; return b.done('Stockroom, at the far end of the back corridor');
+  b.NEST = { x: 4.2, z: 22.6 }; b.FUSE = { x: 43.6, z: 5, y: 1.5 }; return b.done('Stockroom, at the far end of the service corridor');
 }
 // ---------- the children's home: two floors ----------
 function home() {
   const b = plan('home', 'The children\'s home', 'two floors'), u = UP;
-  b.take('lobby', -4, 0, dress('painted_brick', 'checkered_pavement_tiles', '#8fa39a', '#d8d6c4')); b.take('hall', -4, 0, { name: 'Day Room', ...dress('worn_plaster_wall', 'herringbone_parquet', '#516a80', '#d6cba6') }); b.take('security', -4, 0, { name: 'Night Porter' });
-  b.take('lab', -24, 0, { name: 'Glass Room' }); b.take('bay', -18, 0, { name: 'Loading Bay', wall: 'painted_brick' }); b.take('canteen', -3, 0, { name: 'Dining Room', ...dress('rounded_square_tiled_wall', 'marble_tiles', '#b9c7b4', '#e6e0cb') });
+  const paper = { ...dress('willow_paper', 'rectangular_parquet', '#8a6f58', '#efe6d0'), low: 'dark_wooden_planks' }, small = { light: ['lantern_chandelier_01', 0.6] }, crystal = { light: ['Chandelier_01', 1] };
+  b.take('lobby', -4, 0, { name: 'Front Hall', ...paper, ...crystal, floor: 'diagonal_parquet', drop: ['WetFloorSign_01', 'metal_trash_can', 'Barrel_01', 'standing_chalkboard_01', 'rubber_duck_toy'], fill(k) {
+    k.n('chinese_console_table', 9.2); k.m('potted_plant_04', 8.8, 0.22, 0, 0.66); k.m('ceramic_vase_01', 9.7, 0.22, 0, 0.66); k.n('fancy_picture_frame_01', 9.2, 1.75, 1.5); k.w('fancy_picture_frame_01', 5.6, 1.7, 1.2); k.m('potted_plant_01', 0.6, 0.6); k.m('potted_plant_02', 7.8, 0.45); k.w('side_table_tall_01', 5.6); k.m('potted_plant_04', 0.24, 5.6, 0, 0.76); } }); b.take('hall', -4, 0, { name: 'Living Room', bright: 1.6, ...paper, floor: 'herringbone_parquet', light: ['Chandelier_01', 1.4], plain: true, drop: ['rubber_duck_toy', 'garden_gnome', 'Shelf_01', 'football', 'carved_wooden_elephant', 'sofa_02', 'horse_statue_01'], fill(k) {
+    k.m('CoffeeTable_01', 7, 5.4); k.m('sofa_03', 7, 7.2, 180); k.m('Sofa_01', 4.5, 5.3, 90); k.m('modern_wooden_cabinet', 7, 3.3, 180); k.m('Television_01', 7, 3.3, 0, 0.68); k.m('Ottoman_01', 9.1, 4.4, 60); k.n('scandinavian_masonry_heater', 10.4); k.m('wicker_basket_02', 11.5, 0.6, 20); k.n('vintage_grandfather_clock_01', 12.5); k.n('wooden_bookshelf_worn', 1.5);
+    k.s('chinese_console_table', 3.6); k.m('ceramic_vase_01', 3.1, 10.75, 0, 0.66); k.m('potted_plant_04', 4.1, 10.75, 0, 0.66); k.s('fancy_picture_frame_01', 3.6, 1.8, 1.9); k.e('fancy_picture_frame_01', 2.4, 1.8, 1.6); k.w('fancy_picture_frame_01', 2.2, 1.8, 1.3); k.m('potted_plant_01', 0.6, 10.4); k.m('potted_plant_01', 13.4, 10.4, 80); k.m('potted_plant_02', 13.4, 0.6); } }); b.take('security', -4, 0, { name: 'Night Porter' });
+  b.take('lab', -24, 0, { name: 'Glass Room', fill(k) { k.m('potted_plant_01', 10.4, 0.6); k.m('potted_plant_02', 6, 6.4); } }); b.take('bay', -18, 0, { name: 'Loading Bay', wall: 'painted_brick' }); b.take('canteen', -3, 0, { name: 'Kitchen', ...dress('rounded_square_tiled_wall', 'checkered_pavement_tiles', '#b9c7b4', '#e6e0cb'), ...crystal, plain: true, drop: ['plastic_monobloc_chair_01', 'trashbag', 'boombox', 'metal_trash_can'], fill(k) {
+    for (const [u, v, t] of [[2.2, 4.7, 90], [2.1, 6.1, 84], [4.3, 4.8, -90], [4.35, 6, -97], [5.95, 4.7, 92], [5.95, 6, 88], [7.95, 4.8, -88], [8, 6.1, -80]]) k.m('painted_wooden_chair_01', u, v, t);
+    k.n('painted_wooden_cabinet_02', 3.4); k.n('painted_wooden_cabinet', 4.8); k.m('brass_pot_01', 4.6, 0.35, 0, 1.18); k.m('pot_enamel_01', 1.6, 9.5, 20, 0.87); k.m('potted_plant_02', 9.4, 9.4); k.m('wooden_bucket_01', 8.4, 9.6); k.w('fancy_picture_frame_01', 2, 1.7, 1.2); k.m('wicker_basket_01', 6.9, 5.4, 10, 0.88); } });
   b.AT.north = [-10, 0]; b.AT.west = [-5, 0]; b.stairs(2, 13);
-  const hallway = dress('painted_brick', 'old_linoleum_flooring_01', '#8d9c8c', '#d4d0b8');
-  b.way('north', 'Back Corridor', [2, 10, 38, 11], corridor((k) => { k.m('industrial_storage_cart', 25.4, 0.6, 0, 0, 0.7); k.m('trashbag', 10.6, 0.4, 40); k.m('WetFloorSign_01', 14.5, 1.4, 60); k.loot([0.8, 1.5, 0], [35.6, 0.5, 0]); k.red(36.85, 1); k.red(9, 0.15); k.fake('trashbag', 28.6, 1.6, 10); k.pic('n', 12.4, 1, 0.8); k.pic('s', 20.6, 2, 0.8); }), hallway);
-  b.way('west', 'West Corridor', [8, 12, 9, 27], corridor((k) => { k.m('wheelchair_01', 0.5, 12.6, 170); k.loot([1.5, 13.8, 0]); k.red(0.15, 12); k.red(1.85, 3); k.fake('wheelchair_01', 1.4, 3.2, -80); k.pic('w', 3.2, 0, 0.8); }), hallway);
-  b.way('east', 'East Corridor', [27, 12, 28, 25], corridor((k) => { k.m('SchoolChair_01', 1.5, 9.6, -90); k.loot([0.5, 9.4, 0]); k.red(1.85, 6); k.fake('SchoolChair_01', 1.5, 1.4, -100); k.pic('e', 7.6, 3, 1); }), hallway);
-  b.way('south', 'South Corridor', [10, 26, 29, 27], corridor((k) => { k.m('korean_fire_extinguisher_01', 5.5, 0.2, 0); k.loot([14, 1.6, 0]); k.red(6, 0.15); k.red(16, 1.85); k.fake('metal_trash_can', 12.6, 0.4, 0); k.pic('n', 4, 2, 0.8); }), hallway);
+  const hallway = { ...paper, ...small };
+  b.way('north', 'Back Corridor', [2, 10, 38, 11], corridor((k) => { k.m('industrial_storage_cart', 25.4, 0.6, 0, 0, 0.7); k.m('trashbag', 10.6, 0.4, 40); k.m('WetFloorSign_01', 14.5, 1.4, 60); k.loot([0.8, 1.5, 0], [35.6, 0.5, 0]); k.red(36.85, 1); k.red(9, 0.15); k.fake('trashbag', 28.6, 1.6, 10); k.pic('n', 12.4, 1, 0.8); k.pic('s', 20.6, 2, 0.8); k.s('chinese_console_table', 11.6); k.m('potted_plant_04', 11.2, 1.8, 0, 0.66); k.s('fancy_picture_frame_01', 11.6, 1.7, 1.2); k.n('fancy_picture_frame_01', 18.8, 1.7, 1.2); k.n('fancy_picture_frame_01', 27, 1.7, 1.4); k.m('potted_plant_01', 20.2, 0.4); }), hallway);
+  b.way('west', 'West Corridor', [8, 12, 9, 27], corridor((k) => { k.m('wheelchair_01', 0.5, 12.6, 170); k.loot([1.5, 13.8, 0]); k.red(0.15, 12); k.red(1.85, 3); k.fake('wheelchair_01', 1.4, 3.2, -80); k.pic('w', 3.2, 0, 0.8); k.e('side_table_tall_01', 10.8); k.m('ceramic_vase_01', 1.76, 10.8, 0, 0.76); k.e('fancy_picture_frame_01', 11.8, 1.7, 1.2); k.w('fancy_picture_frame_01', 10.4, 1.7, 1.3); }), hallway);
+  b.way('east', 'East Corridor', [27, 12, 28, 25], corridor((k) => { k.m('SchoolChair_01', 1.5, 9.6, -90); k.loot([0.5, 9.4, 0]); k.red(1.85, 6); k.fake('SchoolChair_01', 1.5, 1.4, -100); k.w('fancy_picture_frame_01', 3, 1.7, 1.3); k.e('fancy_picture_frame_01', 7.4, 1.7, 1.5); k.m('potted_plant_01', 1.6, 8.2); }), hallway);
+  b.way('south', 'South Corridor', [10, 26, 29, 27], corridor((k) => { k.m('korean_fire_extinguisher_01', 5.5, 0.2, 0); k.loot([14, 1.6, 0]); k.red(6, 0.15); k.red(16, 1.85); k.fake('metal_trash_can', 12.6, 0.4, 0); k.n('fancy_picture_frame_01', 3.8, 1.7, 1.3); k.s('chinese_console_table', 3.6); k.m('ceramic_vase_01', 3.2, 1.8, 0, 0.66); k.m('potted_plant_02', 17.6, 0.4); }), hallway);
   b.room('laundry', 'Laundry', [14, 2, 19, 8], 3, dress('rounded_square_tiled_wall', 'interior_tiles', '#c9cfc4', '#ded9c6'), laundry);
-  b.room('stock', 'Boiler Room', [28, 2, 38, 8], 3.4, dress('red_brick_03', 'garage_floor', '#ffffff', '#ffffff'), stock);
+  b.room('stock', 'Boiler Room', [28, 2, 38, 8], 3.4, dress('red_brick_03', 'garage_floor', '#ffffff', '#ffffff'), (k) => { stock(k); k.s('scandinavian_masonry_heater', 7); k.n('pipe_stack', 4.6); k.n('pipe_elbow', 4.8); k.m('wooden_bucket_01', 6.2, 6.6); });
   b.room('chapel', 'Chapel', [31, 13, 40, 19], 4.2, dress('worn_plaster_wall', 'dark_wooden_planks', '#5a4637', '#cfc3a4'), chapel);
-  const up = dress('worn_plaster_wall', 'dark_wooden_planks', '#6d7f86', '#d2c9ad');
-  b.way('upper', 'Upstairs Corridor', [2, 22 + u, 39, 23 + u], corridor((k) => { k.m('wheelchair_01', 14.6, 0.5, 80); k.m('vintage_suitcase', 25.4, 0.3, 0); k.m('SchoolChair_01', 36.6, 0.5, -60); k.loot([22, 1.5, 0], [37, 1.4, 0]); k.red(37.85, 1); k.red(12, 1.85); k.fake('vintage_suitcase', 34, 1.7, 180); k.fake('wheelchair_01', 7, 0.6, 100); k.pic('n', 15.6, 1, 0.8); k.pic('s', 20.4, 0, 0.8); }), up);
+  const up = { ...paper, ...small, floor: 'dark_wooden_planks' };
+  b.way('upper', 'Upstairs Corridor', [2, 22 + u, 39, 23 + u], corridor((k) => { k.m('wheelchair_01', 14.6, 0.5, 80); k.m('vintage_suitcase', 25.4, 0.3, 0); k.m('SchoolChair_01', 36.6, 0.5, -60); k.loot([22, 1.5, 0], [37, 1.4, 0]); k.red(37.85, 1); k.red(12, 1.85); k.fake('vintage_suitcase', 34, 1.7, 180); k.fake('wheelchair_01', 7, 0.6, 100); k.pic('n', 15.6, 1, 0.8); k.pic('s', 20.4, 0, 0.8); k.s('chinese_console_table', 26.6); k.m('ceramic_vase_01', 26.9, 1.8, 0, 0.66); k.s('fancy_picture_frame_01', 26.6, 1.7, 1.3); k.n('fancy_picture_frame_01', 22.4, 1.7, 1.3); k.n('fancy_picture_frame_01', 5, 1.7, 1.2); k.m('potted_plant_01', 21.2, 0.4); }), up);
   b.way('upwest', 'School Corridor', [13, 24 + u, 14, 33 + u], corridor((k) => { k.m('SchoolChair_01', 0.5, 8.6, 90); k.loot([1.5, 9.2, 0]); k.red(1.85, 2.6); k.pic('w', 2.4, 3, 0.9); }), up);
-  b.take('class', 0, 3 + u); b.take('ward', 14, 1 + u, { name: 'Infirmary' });
-  b.room('dorm', 'Dormitory', [28, 13 + u, 39, 20 + u], 3.2, dress('painted_brick', 'dark_wooden_planks', '#ffffff', '#ffffff'), dorm);
-  b.room('study', 'Matron\'s Study', [9, 13 + u, 14, 20 + u], 3, dress('decrepit_wallpaper', 'herringbone_parquet', '#4d5a3f', '#c9b98d'), study);
-  b.room('wash', 'Barber', [16, 25 + u, 24, 32 + u], 3, dress('long_white_tiles', 'interior_tiles', '#9fb8ac', '#c9c8b8'), wash);
+  b.take('class', 0, 3 + u, { name: 'Schoolroom', low: 'dark_wooden_planks', dado: '#8a6f58' }); b.take('ward', 14, 1 + u, { name: 'Sickroom', ...dress('decrepit_wallpaper', 'wood_floor_worn', '#9fb8ac', '#dcd4bc') });
+  b.room('dorm', 'Dormitory', [28, 13 + u, 39, 20 + u], 3.2, { ...dress('decrepit_wallpaper', 'dark_wooden_planks', '#8a6f58', '#d8cdb4'), low: 'dark_wooden_planks' }, dorm);
+  b.room('study', 'Matron\'s Study', [9, 13 + u, 14, 20 + u], 3, { ...paper, ...small }, study);
+  b.room('wash', 'Washroom', [16, 25 + u, 24, 32 + u], 3, dress('long_white_tiles', 'interior_tiles', '#9fb8ac', '#c9c8b8'), wash);
   b.room('playroom', 'Playroom', [26, 25 + u, 35, 32 + u], 3, dress('decrepit_wallpaper', 'dirty_carpet', '#a5713e', '#dcc9a0'), playroom);
   b.DOORS.push([6, 9, 7, 9, 'lab'], [16, 9, 17, 9, 'laundry'], [23, 9, 24, 9, 'bay'], [32, 9, 33, 9, 'stock'], [7, 19, 7, 20, 'stair'], [10, 18, 11, 19, 'hall'], [18, 12, 19, 13, 'hall'], [18, 25, 19, 25, 'hall'], [26, 18, 26, 19, 'hall'], [18, 28, 19, 28, 'lobby'], [25, 33, 26, 34, 'security'], [30, 26, 30, 27, 'canteen'], [29, 15, 30, 16, 'chapel'], [37, 20, 38, 21, 'chapel'],
     [2, 21 + u, 3, 21 + u, 'stairUp'], [12, 28 + u, 12, 29 + u, 'class'], [19, 21 + u, 20, 21 + u, 'ward'], [26, 16 + u, 27, 17 + u, 'dorm'], [32, 21 + u, 33, 21 + u, 'dorm'], [11, 21 + u, 12, 21 + u, 'study'], [19, 24 + u, 20, 24 + u, 'wash'], [15, 28 + u, 15, 29 + u, 'wash'], [30, 24 + u, 31, 24 + u, 'playroom'], [25, 28 + u, 25, 29 + u, 'playroom']);

@@ -3,9 +3,11 @@
 //   line   subtitle           vhs        old recording look   light          { at, to, power } instead of a torch at the camera
 //   from   where to look for visible rooms, when the camera itself is outside the building
 //   start(f)                  once       every(f, t)          each frame, t in seconds
-// f is the stage: f.cat (the monster, null = not there), f.lamps (0..1), f.dark (true = no light at all), f.play(sound), f.W, f.C, f.g
+// f is the stage: f.cat (the monster, null = not there), f.wren (the Doctor), f.lamps (0..1), f.dark (true = no light at all), f.play(sound), f.W, f.C, f.g
 //   act, rate, y, size    of f.cat: a movement to repeat, its speed, height above the floor, scale
 //   in     which room it happens in. Positions are those of the toy works; main.js moves them to where that room is in other buildings
+import { STORIES } from './stories.js';
+
 const PEN = { x: 28.6, z: 4 }, OTHER = { x: 27.2, z: 3.2 };
 
 const cat = (x, z, yaw, more = {}) => ({ x, z, yaw, mode: 'film', speed: 0, gaze: 0, t: 0, jaw: 0.12, fake: null, ...more });
@@ -32,6 +34,14 @@ const lampsOn = { secs: 2.4, in: 'north', cam: [14.2, 1.7, 10.95], to: [15, 1.7,
 const kitchen = (secs, line, more) => ({ secs, cam: home(2.1, 1.75, 2.2), to: home(1.7, 1.6, 1.9), look: home(0, 0.65, 0), light: lampLight, line, ...more });
 const off = { secs: 0.8, cam: home(0.5, 1.1, 0.8), look: home(-0.95, 0.55, -0.75), start: (f) => { f.dark = true; f.cat = null; f.play('switch', { rate: 0.6 }); } };
 const LAB = { vhs: true, in: 'lab', cam: [32.6, 1.15, 8.7], look: [33.7, 1, 4.9], power: 34 };
+
+// ---------- Dr. Wren: the same man in every building, but he tells you about a different patient ----------
+const doctor = (id) => [
+  { ...LAB, secs: 5.4, line: STORIES[id].wren[0], start: (f) => { f.lamps = 1; f.cat = null; f.wren = cat(33.6, 5.4, Math.PI - 0.3); f.play('noise', { rate: 0.5, vol: 0.6 }); f.play('cough_01', { rate: 0.6, vol: 0.6, delay: 1 }); } },
+  { ...LAB, secs: 4.8, cam: [32.8, 1.35, 7.7], line: STORIES[id].wren[1], every: (f, t) => { f.wren.yaw = Math.PI - 0.3 - (Math.PI - 0.05) * ease((t - 1) / 1.6); if (f.once('b', t > 2)) f.play('breath', { rate: 0.5, vol: 1 }); } },
+  { secs: 1, in: 'west', cam: [13.6, 1.3, 24.4], look: [14, 1.3, 15], start: (f) => { f.wren = null; f.lamps = 0; f.dark = true; f.play('switch', { rate: 0.5 }); } },
+  { secs: 5.6, in: 'west', cam: [13.6, 1.3, 24.4], to: [13.6, 1.3, 24.8], look: [14, 1.4, 15], power: 9, line: 'Dr. Wren died on his own table in 1986. He is still working nights.', start: (f) => { f.dark = false; f.wren = cat(14, 15, 0, { speed: 1.7 }); }, every: (f, t, dt) => { if (t < 4) f.wren.z += dt * 1.6; else f.wren.speed = 0; if (f.once('s' + Math.floor(t / 0.65), t < 4)) f.play('step3', { rate: 0.6, vol: 0.8 }); if (f.once('c', t > 4.2)) f.play('cough_01', { rate: 0.55, vol: 1 }); } },
+];
 
 const works = {
   intro: [
@@ -96,14 +106,16 @@ const works = {
 // ---------- the toy shop: Conker, the squirrel that fetches ----------
 const run = (f, dt, v) => { f.cat.z += dt * v; };
 const shop = {
+  // an old advertisement, and what is left of it
   intro: [
-    ...doors('The big toy shop on Mill Street. Shut since 1986, with everything still on the shelves.', 'The doors lock behind you. Something in the dark sits up.'),
-    { secs: 6.2, in: 'hall', cam: [20.2, 0.8, 18], to: [20.9, 1.05, 18.5], look: [17.6, 0.75, 15.5], lookTo: [25.6, 2.1, 14], power: 26, line: 'Their best seller was Conker, the squirrel that fetches. Hide something, and he brings it back.', start: (f) => { f.doors(0); f.music(); } },
-    { secs: 4, vhs: true, in: 'west', cam: [13.6, 1.25, 24.4], look: [14, 0.9, 15], power: 60, line: 'He sits quite still, as long as the light is on.', start: (f) => { f.lamps = 1; f.cat = cat(14, 15.4, 0); f.play('noise', { rate: 0.6, vol: 0.5 }); } },
-    { secs: 0.8, in: 'west', cam: [13.6, 1.25, 24.4], look: [14, 0.9, 15], start: (f) => { f.lamps = 0; f.dark = true; f.cat = null; f.play('switch', { rate: 0.6 }); f.play('bug_01', { rate: 0.8 }); } },
-    { secs: 2.4, vhs: true, in: 'west', cam: [13.6, 1.25, 24.4], look: [14, 1, 18], power: 24, line: 'It went out for one second.', start: (f) => { f.lamps = 1; f.dark = false; f.cat = cat(14.1, 21.4, 0.1); f.play('noise', { rate: 1.3, vol: 0.6 }); } },
-    black,
+    { secs: 5.4, vhs: true, in: 'hall', cam: [18, 0.7, 24.3], to: [19.4, 1.0, 22.8], look: [21.4, 1.0, 18.6], power: 70, line: '“Down at Brindle’s in the Mill Street Mall, there’s a new friend to carry your bags!”', start: (f) => { f.lamps = 1; f.music(); f.cat = cat(21.4, 18.6, -0.4); f.play('noise', { rate: 1.2, vol: 0.4 }); } },
+    { secs: 4.6, vhs: true, in: 'hall', cam: [20.4, 0.95, 21.1], to: [20.7, 1.0, 20.7], look: [21.4, 1.15, 18.6], power: 60, line: '“Lost your purse? Lost your little brother? Conker finds it. Conker fetches!”', start: (f) => { f.cat = cat(21.4, 18.6, -0.35, { act: 'sniff' }); f.play('bug_01', { rate: 1.2, vol: 0.5 }); } },
+    { secs: 1.5, vhs: true, in: 'hall', cam: [20.7, 1.0, 20.7], look: [21.4, 1.15, 18.6], power: 44, every: (f, t) => { f.lamps = Math.sin(t * 40) > 0 ? 1 : 0.2; if (f.once('n', t > 0.2)) { f.music(false); f.play('noise', { rate: 0.5, vol: 0.8 }); } if (f.once('turn', t > 0.7)) f.cat.yaw = -0.33; } },
+    { secs: 5, in: 'hall', cam: [18, 0.7, 24.3], to: [18.8, 0.9, 23.8], look: [21.4, 1.0, 18.6], power: 13, line: 'Forty years later the mall is still full of toys. Nobody ever came to buy the rest.', start: (f) => { f.lamps = 0; f.cat = null; f.play('squeak', { rate: 0.4, vol: 0.5 }); } },
+    { secs: 4.4, in: 'theatre', cam: [2.6, 1.5, 10.6], to: [2.5, 1.2, 9.4], look: [2.2, 0.3, 3], power: 9, line: 'Purses. Gloves. One small shoe. All of it brought back, and nobody here to take it.', every: (f, t) => { if (f.once('e', t > 2.6)) f.play('eat_01', { rate: 0.8, vol: 0.8 }); } },
+    { secs: 1, in: 'theatre', cam: [2.5, 1.2, 9.4], look: [2.2, 0.3, 3], start: (f) => { f.dark = true; f.play('bug_03', { rate: 0.8 }); f.play('slam', { rate: 0.5, vol: 0.5 }); } },
   ],
+
   power: [
     lampsOn,
     { secs: 5, in: 'lab', cam: [33.8, 1.6, 3.3], to: [33.3, 1.5, 3.25], look: [29.5, 1.2, 3.7], power: 9, line: 'The lamps blink. That is all he needs.', start: (f) => { f.pen(true); f.cat = cat(PEN.x, PEN.z, E); },
@@ -152,13 +164,16 @@ const shop = {
 // ---------- the children's home: Hush, the night nurse. The dormitory is measured from its own corner ----------
 const DORM = { vhs: true, in: 'dorm', cam: [10.6, 1.55, 4.3], look: [3, 1.1, 3.9], power: 40 };
 const nurse = {
+  // the last night in the dormitory, seen from under a bed
   intro: [
-    ...doors('The children\'s home on Chapel Hill. Twenty children left it in one night, in their socks.', 'The doors lock behind you. It is louder than you would like.'),
-    { secs: 6.4, in: 'hall', cam: [20.2, 0.8, 18], to: [20.9, 1.05, 18.5], look: [17.6, 0.75, 15.5], lookTo: [25.6, 2.1, 14], power: 26, line: 'The toy company gave them everything. Dolls, a rocking horse, and a nurse for the nights.', start: (f) => { f.doors(0); f.music(); } },
-    { ...DORM, secs: 5, line: 'It has no eyes, so that no child need feel watched.', start: (f) => { f.music(false); f.lamps = 1; f.cat = cat(3.6, 4, -E); f.play('noise', { rate: 0.5, vol: 0.5 }); f.play('snore', { rate: 0.5, vol: 0.7 }); } },
-    { ...DORM, secs: 4.6, cam: [9.4, 1.5, 4.2], line: 'It goes to any noise, and sits with it until it stops.', every: (f, t) => { if (f.once('cough', t > 0.5)) f.play('cough_01', { rate: 1.35, vol: 0.9 }); f.cat.yaw = -E + Math.PI * ease((t - 1.2) / 1.1); if (t > 2.6) { f.cat.speed = 1.7; f.cat.x += 0.028; } } },
-    black,
+    { secs: 4.6, in: 'dorm', cam: [10.4, 0.34, 1.5], to: [10.2, 0.34, 1.6], look: [3, 0.5, 4.2], power: 2.4, line: '“Lights out,” says Matron. “And not a sound, my dears.”', start: (f) => { f.lamps = 0; f.play('switch', { rate: 0.7 }); f.play('squeak', { rate: 0.5, vol: 0.4, delay: 1.5 }); } },
+    { secs: 5.6, in: 'upper', cam: [25.6, 1.0, 1], to: [25, 1.0, 1], look: [10, 1.2, 1], power: 9, line: 'After eight, the night nurse makes her rounds. She was a present from the toy company.', start: (f) => { f.cat = cat(14, 1, E, { speed: 1.7 }); f.play('snore', { rate: 0.5, vol: 0.8 }); }, every: (f, t, dt) => { f.cat.x += dt * 1.5; if (f.once('s' + Math.floor(t / 0.7), true)) f.play('step1', { rate: 0.5, vol: 0.7 }); } },
+    { secs: 5.4, in: 'dorm', cam: [10.2, 0.34, 1.6], look: [5, 0.5, 4.0], lookTo: [7.6, 0.45, 4], power: 6, line: 'She has no eyes. You only have to be quiet.', start: (f) => { f.cat = cat(3, 4, E, { speed: 1.5 }); }, every: (f, t, dt) => { if (t < 3.4) f.cat.x += dt * 1.4; else f.cat.speed = 0; if (f.once('s' + Math.floor(t / 0.75), t < 3.4)) f.play('step1', { rate: 0.5, vol: 0.9 }); } },
+    { secs: 3.2, in: 'dorm', cam: [10.2, 0.34, 1.6], look: [7.6, 0.45, 4], lookTo: [7.8, 1.5, 3.9], power: 6, line: 'Little Tom had a cold.', every: (f, t) => { if (f.once('c', t > 0.6)) f.play('cough_01', { rate: 1.4, vol: 0.9 }); f.cat.yaw = E + 0.82 * ease((t - 1.1) / 0.6); if (f.once('m', t > 1.3)) f.play('troll_02', { rate: 0.5, vol: 0.9 }); } },
+    { secs: 0.9, in: 'dorm', cam: [10.2, 0.34, 1.6], look: [7.8, 1.5, 3.9], start: (f) => { f.cat = null; f.dark = true; f.play('slam', { rate: 0.5, vol: 0.5 }); } },
+    { secs: 5.2, in: 'lobby', cam: [24.6, 0.4, 32.6], to: [23.9, 0.5, 32.4], look: [21, 0.7, 29.4], power: 8, line: 'You are here for the clocks and the china. Twenty beds, still made. You may want to take off your shoes.', start: (f) => { f.dark = false; f.play('squeak', { rate: 0.45, vol: 0.5 }); } },
   ],
+
   power: [
     lampsOn,
     { secs: 5.2, in: 'lab', cam: [33.8, 1.6, 3.3], to: [33.3, 1.6, 3.25], look: [29.5, 1.5, 3.7], power: 8, line: 'A lock clicks. In this house, that is enough.', start: (f) => { f.pen(true); f.cat = cat(PEN.x, PEN.z, -E); },
@@ -199,5 +214,6 @@ const nurse = {
     { secs: 1.6, in: 'bay', cam: [41.5, 1.5, -4.6], look: [41.5, 1.25, 1], start: (f) => { f.dark = true; f.cat = null; f.play('step1', { rate: 0.5, vol: 1 }); }, every: (f, t) => { if (f.once('two', t > 0.8)) f.play('step1', { rate: 0.5, vol: 1.2 }); } },
   ],
 };
+for (const [id, o] of Object.entries({ works, shop, home: nurse })) o.doctor = doctor(id);
 export const SCENES = { works, shop, home: nurse };
 export const smooth = ease;

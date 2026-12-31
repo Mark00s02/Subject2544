@@ -5,7 +5,7 @@
 import * as M from './map.js';
 import * as G from './game.js';
 
-export const SEATS = 5, VERSION = 3;
+export const SEATS = 5, VERSION = 4;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
@@ -29,23 +29,23 @@ if (typeof window !== 'undefined') setInterval(() => {
 }, 2000);
 
 // ---------- what travels ----------
-export const pack = (p) => [r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives];
+export const pack = (p) => [r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives, r2(p.battery)];
 export function unpack(p, s) {
-  if (!Array.isArray(s) || s.length !== 9 || !s.every(num)) return false;
-  const [x, z, yaw, pitch, f, hide, cam, noise] = s;
+  if (!Array.isArray(s) || s.length !== 10 || !s.every(num)) return false;
+  const [x, z, yaw, pitch, f, hide, cam, noise, , battery] = s;
   p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen ? -6 : 2, M.H - 1), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
-  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), hide: M.HIDES[hide] || null, cam: int(cam, M.CAMS.length) ? cam : 0, noise: clamp(noise, 0, 10) });
+  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), hide: M.HIDES[hide] || null, cam: int(cam, M.CAMS.length) ? cam : 0, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
   return true;
 }
 // Slide everything that is moved by another computer towards where it was last heard of
 export function glide(g, dt) {
   const k = Math.min(1, dt * 14), go = (o) => { if (!o.net) return; const d = Math.atan2(Math.sin(o.net.yaw - o.yaw), Math.cos(o.net.yaw - o.yaw)); o.x += (o.net.x - o.x) * k; o.z += (o.net.z - o.z) * k; o.yaw += d * k; };
-  for (const p of g.crew) if (p !== g.you) go(p); if (!g.host) { go(g.cat); g.dummies.forEach(go); }
+  for (const p of g.crew) if (p !== g.you) go(p); if (!g.host) { go(g.cat); go(g.doc); g.dummies.forEach(go); }
 }
-export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out) });
+export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), cells: g.cells.map((o) => o.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out) });
 export function setWorld(g, w) {
   const pen = M.world.penOpen !== !!w.power; g.crew = g.crew.filter((p) => p === g.you || w.seats.includes(p.seat)); for (const p of g.crew) p.out = !!w.out[w.seats.indexOf(p.seat)];
-  Object.assign(g, { power: !!w.power, opening: !!w.opening, shutter: clamp(+w.shutter || 0, 0, 1), over: w.over === 'out' ? 'out' : null, deaths: +w.deaths || 0 }); g.tapes.forEach((t, i) => { t.got = !!w.tapes[i]; });
+  Object.assign(g, { power: !!w.power, opening: !!w.opening, shutter: clamp(+w.shutter || 0, 0, 1), over: w.over === 'out' ? 'out' : null, deaths: +w.deaths || 0 }); g.tapes.forEach((t, i) => { t.got = !!w.tapes[i]; }); g.cells.forEach((o, i) => { o.got = !!w.cells[i]; });
   g.loot.forEach((l, i) => { const [at, x, z, y] = w.loot[i]; if ((at === 'here' || at === 'crate' || at === 'cat' || int(at, SEATS)) && [x, z, y].every(num)) Object.assign(l, { tagged: l.tagged || !['here', 'cat'].includes(at), at, x, z, y }); });
   g.jobs.forEach((j, i) => { [j.who, j.n, j.done, j.rooms] = w.jobs[i]; }); M.world.penOpen = g.power; M.world.exitOpen = g.shutter === 1; if (pen) M.buildPaths();
 }
@@ -54,6 +54,7 @@ const place = (o, x, z, yaw) => { if (![x, z, yaw].every(num)) return; o.net = {
 function snapshot(g, d) {
   for (const [seat, s, down] of d.p) { const p = G.who(g, seat); if (!p) continue; p.down = +down || 0; if (p !== g.you) unpack(p, s); }
   const [x, z, yaw, mode, speed, step, gaze, fake, t, prey] = d.c, was = g.cat.fake; Object.assign(g.cat, { mode: String(mode), speed: +speed, step: +step, gaze: +gaze, t: +t, prey, fake: M.FAKES[fake] || null }); place(g.cat, x, z, yaw); if (was !== g.cat.fake) Object.assign(g.cat, g.cat.net); // turning into a chair is never a slide
+  { const [x, z, yaw, on, speed, step] = d.o; Object.assign(g.doc, { on: !!on, speed: +speed, step: +step }); place(g.doc, x, z, yaw); }
   d.d.forEach(([x, z, yaw, moving], i) => { const o = g.dummies[i]; if (o) { place(o, x, z, yaw); o.moving = !!moving; } });
   g.shutter = clamp(+d.k || 0, 0, 1); M.world.exitOpen = g.shutter === 1; g.leave = +d.l || 0; g.time = +d.n || 0;
 }
@@ -107,11 +108,11 @@ export const ready = () => { if (up?.open) up.send({ t: 'ready' }); };
 export function over() { if (net.role === 'host' && net.playing) { net.playing = false; shareLobby(); } }
 
 // ---------- while playing ----------
-const PRIVATE = new Set(['step', 'tired', 'door', 'note', 'camsOn', 'camsOff', 'nope']); // only for whoever did it
+const PRIVATE = new Set(['step', 'tired', 'door', 'note', 'camsOn', 'camsOff', 'nope', 'flat']); // only for whoever did it
 // Called after every step: what happened goes out at once, positions fifteen times a second
 export function sync(g, now) {
   if (g.host) { const list = g.events.filter((e) => !PRIVATE.has(e.type)); if (list.length) tell({ t: 'ev', list, w: world(g) }); } else for (const [k, i] of g.asks.splice(0)) { up?.open && up.send({ t: 'me', s: pack(g.you) }); up?.open && up.send({ t: 'do', k, i }); }
   if (now - lastSend < 65) return; lastSend = now;
   if (!g.host) { if (up?.open) up.send({ t: 'me', s: pack(g.you) }); return; }
-  tell({ t: 's', p: g.crew.map((p) => [p.seat, pack(p === g.you || !p.net ? p : { ...p, ...p.net }), r2(p.down)]), c: c4(g.cat), d: g.dummies.map((d) => [r2(d.x), r2(d.z), r2(d.yaw), d.moving ? 1 : 0]), k: g.shutter, l: r2(g.leave), n: r2(g.time) });
+  tell({ t: 's', p: g.crew.map((p) => [p.seat, pack(p === g.you || !p.net ? p : { ...p, ...p.net }), r2(p.down)]), c: c4(g.cat), o: [r2(g.doc.x), r2(g.doc.z), r2(g.doc.yaw), g.doc.on ? 1 : 0, r2(g.doc.speed), r2(g.doc.step)], d: g.dummies.map((d) => [r2(d.x), r2(d.z), r2(d.yaw), d.moving ? 1 : 0]), k: g.shutter, l: r2(g.leave), n: r2(g.time) });
 }

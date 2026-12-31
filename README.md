@@ -8,7 +8,8 @@ its own story, its own monster and its own cutscenes.
 Headphones help.
 
 1. Tag valuables and carry them to the sale crate in the Loading Bay. You hold three at a time.
-2. Turn the power on in the Stockroom (the Boiler Room in the children's home). That also lets it out.
+2. Turn the power on in the Stockroom (the Boiler Room in the children's home). That also lets it out. Do not put it off:
+   somebody does not like people working in his dark, and after three minutes he comes to see who it is.
 3. Find four tapes. Their places change every game.
 4. Play them into the intercom in the Loading Bay and survive until the shutter is up.
 5. Outside you hear what everything fetched, and whether you made the quota. Only what is in the crate, or on somebody who
@@ -20,9 +21,16 @@ Pick one in the menu; with friends, whoever started the crew picks it.
 
 | Building | What lives there | How to survive it |
 |---|---|---|
-| **The toy works,** two floors | **Copycat** copies what it hears and what it sees. Any piece of furniture could be it. | Check a room on the cameras before you walk in: they show what it really is. Do not stare at it. |
-| **The toy shop,** one floor | **Conker,** the squirrel that fetches. Faster than you. Carries off valuables and hoards them in the Lantern Room. | He cannot stand light. Keep your torch on his face until he runs. Every time, it takes a little longer. |
-| **The children's home,** two floors | **Hush,** the night nurse. Has no eyes and hears everything, also through the floor. With friends, also your voice when the microphone is on. | Crouch, and stay out of reach. Steps, taking things, cabinet doors and talking bring it to you. |
+| **The toy works,** a factory on two floors | **Copycat** copies what it hears and what it sees. Any piece of furniture could be it. | Check a room on the cameras before you walk in: they show what it really is. Do not stare at it. |
+| **The toy shop,** in a closed shopping mall, one floor | **Conker,** the squirrel that fetches. Faster than you. Carries off valuables and hoards them in the Picture House. | He cannot stand light. Keep your torch on his face until he runs. Every time, it takes a little longer. |
+| **The children's home,** a big old house on two floors | **Hush,** the night nurse. Has no eyes and hears everything, also through the floor. With friends, also your voice when the microphone is on. | Crouch, and stay out of reach. Steps, taking things, cabinet doors and talking bring it to you. |
+
+**Dr. Wren** made all three of them, and gave each a piece of himself. His notebook lies in every building. He only walks
+while the power is off: he always knows where you are, opens cabinets, and is slower than you when you run. You hear him
+twice before he comes. The fuse box sends him away.
+
+**The torch** lasts three and a half minutes. It gets weak before it goes out, and a weak torch hardly bothers Conker. Switched
+off, it recovers a little. Old torches lie around with good batteries in them.
 
 M takes out the floor plan: every room on both floors, you, your friends, the crate, the fuse box, the intercom, the
 camera screens and the cabinets. It does not show the tapes or the monster. The game goes on while you look at it.
@@ -54,6 +62,7 @@ volume in the settings. The game runs in the browser of whoever started the crew
 | M | floor plan |
 | Tab | jobs and quota |
 | V | microphone on, mute |
+| Esc | pause, settings, back to the main menu |
 
 Cutscenes tell the story at the start, along the way and at the end. Space skips them. There are two endings: one if it
 ever catches you, one if it never does.
