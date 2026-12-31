@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import * as M from './map.js';
 import * as G from './game.js';
 import { SIZE } from './sizes.js';
+import { SCENES } from './scenes.js';
 
 const seeded = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const face = (y, o) => { y.yaw = Math.atan2(-(o.x - y.x), -(o.z - y.z)); };
@@ -101,5 +102,11 @@ for (const saw of [false, true]) {
 // It never appears or disappears in front of you
 {
   const g = G.newGame(seeded(5)); for (let i = 0; i < 300; i++) { g.you.x = 23; g.you.z = 32; g.you.yaw = i; G.becomeProp(g); if (g.cat.fake) assert(!M.sees(g.cat.x, g.cat.z, 23, 32)); }
+}
+// Cutscenes: cameras stand in the open, subtitles stay up long enough to read
+for (const [name, shots] of Object.entries(SCENES)) for (const [i, s] of shots.entries()) {
+  const id = `${name} shot ${i + 1}`;
+  for (const [x, , z] of [s.cam, s.to || s.cam]) assert(M.roomAt(x, z) || z < 1 || x > 50, `${id}: camera in a wall`);
+  if (s.line) assert(s.line.length / s.secs < 21, `${id}: subtitle too fast`);
 }
 console.log('all checks passed');

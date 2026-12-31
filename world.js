@@ -5,6 +5,7 @@ import * as M from './map.js';
 import { SIZE } from './sizes.js';
 import { lightAt, lit } from './light.js';
 import * as art from './art.js';
+import { HOME } from './scenes.js';
 
 const V = THREE.Vector3;
 const texLoader = new THREE.TextureLoader();
@@ -126,6 +127,8 @@ export function blobs(list) {
 }
 
 // ---------- fittings ----------
+// fog with a lamp somewhere in it
+const fog = (w, h, y0, k) => { const g = new THREE.PlaneGeometry(w, h, 12, 12), p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const v = k * (0.16 + 0.84 * Math.exp(-(((p.getX(i) + 0.35) / (w * 0.34)) ** 2) - (((p.getY(i) - y0) / (h * 0.42)) ** 2))); c.push(v * 0.5, v * 0.62, v * 0.7); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })); };
 export async function build(scene, props) {
   await Promise.all(['Chango', 'Barlow', 'Reenie'].map((f) => document.fonts.load(`20px ${f}`)));
   rooms(scene); furniture(scene, props);
@@ -169,14 +172,18 @@ export async function build(scene, props) {
 
   // front doors, chained
   const fd = std({ map: tex('wood_floor_worn', 'd'), color: '#7c4a3a', roughness: 0.6 }, 23, 1.4, 35.5);
-  for (const k of [-0.76, 0.76]) { box(1.5, 2.5, 0.08, 23 + k, 1.25, 35.96, fd); box(0.05, 0.5, 0.06, 23 + k * 0.12 * 1.6, 1.15, 35.88, metal); }
-  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), metal); chain.scale.y = 0.6; chain.position.set(23, 1.1, 35.86); scene.add(chain);
+  W.doors = [-1, 1].map((k) => { const h = new THREE.Group(); h.position.set(23 + k * 1.51, 0, 35.96); const a = box(1.5, 2.5, 0.08, 0, 0, 0, fd), b = box(0.05, 0.5, 0.06, 0, 0, 0, metal); h.add(a, b); a.position.set(-k * 0.75, 1.25, 0); b.position.set(-k * 1.36, 1.15, -0.08); scene.add(h); return h; });
+  W.haze = fog(3, 2.5, 0.35, 0.75); W.haze.position.set(23, 1.25, 35.99); W.haze.rotation.y = Math.PI; W.haze.visible = false; scene.add(W.haze);
+  const chain = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.022, 6, 18), metal); chain.scale.y = 0.6; chain.position.set(23, 1.1, 35.86); scene.add(chain); W.chain = chain;
 
   // roller shutter: a ridged sheet
   const sg = new THREE.PlaneGeometry(M.EXIT.w, 3, 1, 90), sp = sg.attributes.position; for (let i = 0; i < sp.count; i++) sp.setZ(i, Math.abs(Math.sin((sp.getY(i) + 1.5) * 21)) * 0.045); sg.computeVertexNormals();
-  W.shutter = new THREE.Mesh(sg, std({ map: tex('rusty_metal_sheet', 'd'), roughness: 0.55, metalness: 0.3 }, 41.5, 1.5, 2.6)); W.shutter.position.set(M.EXIT.x, 1.5, M.EXIT.z + 0.02); W.shutter.castShadow = true; scene.add(W.shutter);
-  const night = new THREE.Mesh(new THREE.PlaneGeometry(5, 3.4), new THREE.MeshBasicMaterial({ color: '#8fa6b8' })); night.position.set(41.5, 1.6, -0.3); scene.add(night);
-  const yard = new THREE.Mesh(new THREE.PlaneGeometry(M.EXIT.w, 2.4).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); yard.position.set(M.EXIT.x, 0.001, 0.85); scene.add(yard);
+  W.shutter = new THREE.Mesh(sg, std({ map: tex('rusty_metal_sheet', 'd'), roughness: 0.55, metalness: 0.3, side: THREE.DoubleSide }, 41.5, 1.5, 2.6)); W.shutter.position.set(M.EXIT.x, 1.5, M.EXIT.z + 0.02); W.shutter.castShadow = true; scene.add(W.shutter);
+  const night = fog(5, 3.4, 0.2, 0.7); night.position.set(41.5, 1.6, -0.3); scene.add(night);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); yard.position.set(M.EXIT.x, -0.002, -2.5); scene.add(yard);
+  // the outside wall, only ever seen in the ending
+  const brick = new THREE.MeshStandardMaterial({ map: tex('damaged_plaster', 'd'), normalMap: tex('damaged_plaster', 'n'), roughness: 1 });
+  box(6, 6, 0.1, 37, 3, 1.9, brick); box(6, 6, 0.1, 46, 3, 1.9, brick); box(3, 3, 0.1, 41.5, 4.5, 1.9, brick);
   for (const k of [-1.55, 1.55]) box(0.14, 3.1, 0.14, M.EXIT.x + k, 1.55, M.EXIT.z + 0.06, metal);
   box(3.3, 0.4, 0.4, M.EXIT.x, 3.2, M.EXIT.z + 0.2, metal);
 
@@ -186,7 +193,7 @@ export async function build(scene, props) {
   W.led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), new THREE.MeshBasicMaterial({ color: '#30100c' })); W.led.position.set(M.INTERCOM.x + 0.08, M.INTERCOM.y - 0.12, M.INTERCOM.z); scene.add(W.led);
 
   // the pen
-  const gm = new THREE.MeshStandardMaterial({ color: '#24312e', transparent: true, opacity: 0.2, roughness: 0.12, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
+  const gm = new THREE.MeshStandardMaterial({ color: '#24312e', transparent: true, opacity: 0.2, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
   const G = M.GLASS, pane = (w, x, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.7), gm); m.position.set(x, 1.5, z); m.rotation.y = turn; m.renderOrder = 3; scene.add(m); return m; };
   pane(G.z1 - G.z0, G.x, (G.z0 + G.z1) / 2, Math.PI / 2); W.pen = [pane(G.x - 26, (G.x + 26) / 2, G.z1, 0)];
   const bar = std({ color: '#5c625d', roughness: 0.45, metalness: 0.5 }, 31, 1.5, 6);
@@ -227,6 +234,15 @@ export async function build(scene, props) {
   };
   // the piece of furniture that is not furniture
   W.fakeBake = { value: new V() }; W.fakes = {};
-  for (const f of M.FAKES) if (!W.fakes[f.id]) { const g = new THREE.Group(); for (const p of props[f.id]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), W.fakeBake)); m.castShadow = m.receiveShadow = true; g.add(m); } g.visible = false; scene.add(g); W.fakes[f.id] = g; }
+  for (const f of [...M.FAKES, { id: 'painted_wooden_chair_01' }]) if (!W.fakes[f.id]) { const g = new THREE.Group(); for (const p of props[f.id]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), W.fakeBake)); m.castShadow = m.receiveShadow = true; g.add(m); } g.visible = false; scene.add(g); W.fakes[f.id] = g; }
+
+  // your kitchen, far away from the building
+  W.home = new THREE.Group(); W.home.position.set(HOME.x, 0, HOME.z); W.home.visible = false; scene.add(W.home);
+  const put = (id, x, z, turn, y = 0, s = 1) => { for (const p of props[id]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = m.receiveShadow = true; m.applyMatrix4(place({ x, z, turn, y, s })); W.home.add(m); } };
+  const side = (geo, name, color, x, y, z, turn, rx) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex(name, 'd'), color, roughness: 0.9 })); const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2.5, u.getY(i) * 1.5); m.position.set(x, y, z); m.rotation.set(rx, turn, 0); m.receiveShadow = true; W.home.add(m); };
+  side(new THREE.PlaneGeometry(6, 6), 'wood_floor_worn', '#9a7a60', 0, 0, 0, 0, -Math.PI / 2); side(new THREE.PlaneGeometry(6, 3), 'decrepit_wallpaper', '#b9c0a0', 0, 1.5, -2.2, 0, 0); side(new THREE.PlaneGeometry(6, 3), 'decrepit_wallpaper', '#b9c0a0', -2.2, 1.5, 0, Math.PI / 2, 0);
+  put('round_wooden_table_01', 0, 0, 0, 0, 0.75); put('painted_wooden_chair_01', 0.95, -0.5, -65); put('painted_wooden_chair_01', -0.2, 1.05, 172); put('painted_wooden_chair_01', 0.3, -1.1, -8); put('tea_set_01', -0.1, -0.05, 30, 0.75, 0.6); put('wall_clock', 0.4, -2.17, 0, 1.9, 1.1); put('Shelf_01', -1.5, -2.05, 0);
+  const keyring = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.003, 6, 20).rotateX(Math.PI / 2), metal); keyring.position.set(0.2, 0.756, 0.28); W.home.add(keyring);
+  for (const a of [0.3, 1.1, 1.7]) { const k = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.004, 0.012), metal); k.position.set(0.2 + Math.cos(a) * 0.05, 0.756, 0.28 + Math.sin(a) * 0.05); k.rotation.y = -a; W.home.add(k); }
   return W;
 }

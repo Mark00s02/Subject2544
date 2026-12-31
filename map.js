@@ -108,7 +108,7 @@ export const DUMMIES = [[19.9, 21.9], [27.7, 18.2], [21.9, 6.4], [15.2, 7.6], [3
 export const CAMS = [
   { name: '1  Play Hall', x: 29.6, z: 14.4, y: 3.7, to: [21.5, 0.6, 20.5] }, { name: '2  Classroom', x: 11.6, z: 22.4, y: 2.9, to: [6, 0.4, 28] }, { name: '3  Nap Ward', x: 11.6, z: 19.6, y: 2.7, to: [5.5, 0.3, 15] },
   { name: '4  Party Room', x: 34.4, z: 22.4, y: 2.9, to: [40, 0.4, 28.4] }, { name: '5  Stockroom', x: 34.4, z: 17.8, y: 3, to: [40.5, 0.4, 16] }, { name: '6  Workshop', x: 13.4, z: 8.7, y: 3, to: [20, 0.5, 4] },
-  { name: '7  Observation', x: 36.6, z: 8.6, y: 2.9, to: [30, 0.5, 4] }, { name: '8  Reception', x: 17.4, z: 35.6, y: 2.9, to: [24, 0.5, 31] },
+  { name: '7  Observation', x: 33, z: 8.7, y: 2.9, to: [32, 0.3, 4.4] }, { name: '8  Reception', x: 17.4, z: 35.6, y: 2.9, to: [24, 0.5, 31] },
 ];
 export const DESK = { x: 36.6, z: 34.9 };     // sit here to use the cameras
 export const FUSE = { x: 43.6, z: 15.8, y: 1.5 };

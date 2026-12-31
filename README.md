@@ -19,10 +19,13 @@ Headphones help.
 | F | torch |
 | Tab | show the goal again |
 
+Cutscenes tell the story at the start, along the way and at the end. Space skips them. There are two endings: one if it
+ever catches you, one if it never does.
+
 **Tips:** the cameras in Security show what it really is. Staring at it too long annoys it. Cabinets only work if it did
 not see you climb in. The dummies move when you look away.
 
 `npm test` checks that the map can be finished and lets a simple robot play it.
 
-Files: `map.js` rooms and furniture, `game.js` rules, `world.js` building, `light.js` lamp light, `creatures.js` monsters,
+Files: `map.js` rooms and furniture, `game.js` rules, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.

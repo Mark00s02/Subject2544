@@ -35,6 +35,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff3cf; outline-
 #breath { position: absolute; left: 50%; bottom: 7%; width: 200px; height: 3px; margin-left: -100px; opacity: 0; transition: opacity .4s; }
 #breath b { display: block; height: 100%; margin: auto; background: #eadfc4; }
 #cam { position: absolute; inset: 30px 34px; font-size: 22px; } #camName { font-weight: 700; } #camHelp { position: absolute; right: 0; bottom: 0; font-size: 18px; }
+#skip { display: none; position: absolute; right: 34px; bottom: 3.4vh; font-size: 17px; opacity: .7; }
+.film #hud::before, .film #hud::after { content: ''; position: absolute; left: 0; right: 0; height: 11vh; background: #000; } .film #hud::before { top: 0; } .film #hud::after { bottom: 0; }
+.film :is(#goal, #dot, #prompt, #breath) { display: none; } .film #skip { display: block; z-index: 1; } .film #line { z-index: 1; }
 #slats { position: fixed; inset: 0; background: linear-gradient(90deg, #050302 0 31%, transparent 31.6% 68.4%, #050302 69%), repeating-linear-gradient(#0a0604 0 5.4vh, #1a100a 5.6vh, transparent 6vh 9.6vh, #0a0604 10vh); }
 
 #paper { position: fixed; inset: 0; display: grid; place-items: center; background: #0009; }
