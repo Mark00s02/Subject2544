@@ -6,7 +6,7 @@ import * as M from './map.js';
 import * as G from './game.js';
 import { MOST, DOLLS, stares } from './crowd.js';
 
-export const SEATS = 5, VERSION = 8;
+export const SEATS = 5, VERSION = 9;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
@@ -35,7 +35,7 @@ export const pack = (p) => [r2(p.x), r2(p.z), r2(p.face ?? p.yaw), r2(p.pitch), 
 export function unpack(p, s) {
   if (!Array.isArray(s) || s.length !== 11 || !s.every(num)) return false;
   const [x, z, yaw, pitch, f, hide, cam, noise, , battery, fake] = s;
-  p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen && !p.lost ? -6 : 2, M.H - 1), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
+  p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen && !p.lost ? -6 : 2, M.H - (M.world.exitOpen && !p.lost ? 0 : 1)), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
   Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), work: !!(f & 16), loud: !!(f & 32), radio: !!(f & 64), fake: p.beast === 'copycat' && M.FAKES[fake] || null, hide: !p.beast && !p.lost && M.HIDES[hide] || null, cam: int(cam, p.beast ? DOLLS : M.CAMS.length) ? cam : 0, inside: p.beast === 'wren' && int(fake, DOLLS) ? fake : -1, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
   return true;
 }
@@ -116,7 +116,7 @@ export const ready = () => { if (up?.open) up.send({ t: 'ready' }); };
 export function over() { if (net.role === 'host' && net.playing) { net.playing = false; shareLobby(); } }
 
 // ---------- while playing ----------
-const PRIVATE = new Set(['step', 'tired', 'door', 'note', 'camsOn', 'camsOff', 'nope', 'flat']); // only for whoever did it
+const PRIVATE = new Set(['step', 'tired', 'door', 'note', 'camsOn', 'camsOff', 'nope', 'flat', 'skill']); // only for whoever did it
 // Called after every step: what happened goes out at once, positions fifteen times a second
 export function sync(g, now) {
   if (g.host) { const list = g.events.filter((e) => !PRIVATE.has(e.type)); if (list.length) tell({ t: 'ev', list, w: world(g) }); } else for (const [k, i] of g.asks.splice(0)) { up?.open && up.send({ t: 'me', s: pack(g.you) }); up?.open && up.send({ t: 'do', k, i }); }

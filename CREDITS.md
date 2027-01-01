@@ -3,6 +3,10 @@
 Everything below is free to use. CC0 means public domain, no credit required, given here anyway. The models marked CC BY 4.0 are free too, but these credits have to stay.
 
 - **Playground, arcade and street models in Little Wrenfield,** from Sketchfab through the open [Objaverse](https://objaverse.allenai.org) collection, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for the game: split into parts, fewer triangles, smaller textures; the ivy on the phone booth was removed
+  - [Taser](https://sketchfab.com/3d-models/5c233a5e79034dce8b500d1caadfdd93) by AAAAAAAAAbla
+  - [Ray Gun](https://sketchfab.com/3d-models/b0334c956a1a4db28dc60a0844418908) by fwdaveb
+  - [Wooden Spike Trap](https://sketchfab.com/3d-models/6f761415f86b46c5bdd4a5a188426d72) by anandayokesh
+  - [Bear Trap](https://sketchfab.com/3d-models/1faf7395d1b745f4abc4a8494a4ed592) by Bannerz
   - [Abandoned Playground](https://sketchfab.com/3d-models/fee40d7bf3e24de5b694d7aa3486066a) by sergeilihandristov
   - [Abandoned Carousel](https://sketchfab.com/3d-models/f472e10e4ed54bd5a0871da3ec753fcc) by sergeilihandristov
   - [Abandoned children's slide](https://sketchfab.com/3d-models/11de2b21ec264c0a814ac024c45ab425) by sergeilihandristov

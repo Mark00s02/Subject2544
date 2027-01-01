@@ -182,10 +182,10 @@ function walkYou(g, dt, input) {
   const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired && fast > walk;
   if (run && !y.lost) { y.breath -= dt / (y.beast ? WIND : 6.5); if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
   else if (!(y.beast && y.rest > 1.2)) { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
-  const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1);
+  const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1) * (y.held > 0 ? 0 : y.limp > 0 ? 0.6 : 1);
   const sin = Math.sin(y.yaw), cos = Math.cos(y.yaw), ox = y.x, oz = y.z;
   y.x += (-sin * f + cos * s) * v * dt; y.z += (-cos * f - sin * s) * v * dt;
-  M.collide(y, 0.3); if (other) y.z = Math.max(y.z, 2.4); // the way out is not for them
+  M.collide(y, 0.3); if (other) for (const e of M.EXITS) y.z = e.south ? Math.min(y.z, e.z - 0.4) : Math.max(y.z, e.z + 0.4); // the ways out are not for them
   const moved = Math.hypot(y.x - ox, y.z - oz); M.hop(y);
   if (moved > 0.2 * v * dt && n > 0.1) {
     y.noise = y.crouch ? 0 : run ? 10 : 4;
@@ -247,6 +247,8 @@ function hear(g, x, z) {
   if (c.mode === 'roam' || c.mode === 'search') { c.mode = 'search'; c.t = 0; c.path = null; c.seen = { x, z }; }
 }
 
+// A noise everybody hears, for the computer's hunters in Lockdown
+export function alarm(g, x, z, r) { for (const c of g.cats) if (c.who < 0 && Math.hypot(c.x - x, c.z - z) < r) { g.cat = c; hear(g, x, z); } }
 // Taking things and slamming doors: only matters to somebody who listens
 function din(g, p) { if (g.cat.mode !== 'pen' && apart(g.cat, p) < 9) hear(g, p.x, p.z); }
 // How far a sound travels between two people: the other floor is only a ceiling away
@@ -273,6 +275,8 @@ export function moveBeast(g, c, dt) {
   acting = c.beast; g.cat = c; moveCat(g, dt); acting = null;
   c.wind = Math.max(0, Math.min(1, (c.wind ?? 1) + (c.speed > 3.4 ? -dt / WIND : dt / 8))); if (!c.wind) c.tired = true; else if (c.wind > 0.35) c.tired = false;
 }
+// With one way out everything runs there. In Lockdown that would be camping
+const rush = (g) => g.opening && !g.rules;
 // How fast the computer's monster chases. In Lockdown Copycat is heavy, and all of them get tired
 const quick = (g, v) => (!g.rules ? v : g.cat.tired ? 2.5 : is('copycat') ? Math.min(v, 3.8) : v);
 function moveCat(g, dt) {
@@ -302,10 +306,10 @@ function moveCat(g, dt) {
       if (follow(c, dt, quick(g, 4.3), y.hide.outX, y.hide.outZ) || Math.hypot(c.x - y.hide.outX, c.z - y.hide.outZ) < 0.8) kill(g, 'cabinet', y);
       return;
     }
-    if (c.blind < (g.opening ? 1e9 : 1.2) && !y.hide) c.seen = { x: y.x, z: y.z };
+    if (c.blind < (rush(g) ? 1e9 : 1.2) && !y.hide) c.seen = { x: y.x, z: y.z };
     if (dist(c, y) < 1.5 && !y.hide && line(y)) { kill(g, 'caught', y); return; }
-    const there = follow(c, dt, quick(g, is('squirrel') ? 5.2 : g.opening ? 3.8 : 4.3), c.seen.x, c.seen.z);
-    if (y.hide || !g.opening) if ((there && c.blind > 0.5) || c.blind > 5 || c.t > 32) { c.mode = 'search'; c.t = 0; c.path = null; g.events.push({ type: 'lost' }); }
+    const there = follow(c, dt, quick(g, is('squirrel') ? 5.2 : rush(g) ? 3.8 : 4.3), c.seen.x, c.seen.z);
+    if (y.hide || !rush(g)) if ((there && c.blind > 0.5) || c.blind > 5 || c.t > 32) { c.mode = 'search'; c.t = 0; c.path = null; g.events.push({ type: 'lost' }); }
     return;
   }
   const seen = up.find(sees), loud = up.find((p) => p.noise && !p.safe && dist(c, p) < p.noise);
@@ -315,7 +319,7 @@ function moveCat(g, dt) {
   if (c.mode === 'search') {
     const there = follow(c, dt, 2.5, c.seen.x, c.seen.z);
     if (there) { c.seen = around(g, c.seen, 5); c.path = null; }
-    if (g.opening && !y.hide && !y.safe && c.t > 2) { c.mode = 'chase'; c.t = 0; c.blind = 0; c.seen = { x: y.x, z: y.z }; }
+    if (rush(g) && !y.hide && !y.safe && c.t > 2) { c.mode = 'chase'; c.t = 0; c.blind = 0; c.seen = { x: y.x, z: y.z }; }
     if (c.t > 11) { c.mode = 'roam'; c.t = 0; c.path = null; c.goal = null; }
     return;
   }
@@ -360,8 +364,8 @@ function listen(g, dt, up) {
     const p = who(g, c.prey); if (p?.hide && c.knows) { if (follow(c, dt, quick(g, 4.4), p.hide.outX, p.hide.outZ) || Math.hypot(c.x - p.hide.outX, c.z - p.hide.outZ) < 0.8) kill(g, 'cabinet', p); return; }
     const there = follow(c, dt, quick(g, 4.4), c.seen.x, c.seen.z); if ((there && c.blind > 0.6) || c.blind > 6) { Object.assign(c, { mode: 'search', t: 0, path: null, knows: false }); g.events.push({ type: 'lost' }); }
   } else if (c.mode === 'search') {
-    if (follow(c, dt, 2.7, c.seen.x, c.seen.z)) { c.seen = around(g, g.opening ? M.EXIT : c.seen, g.opening ? 7 : 4); c.path = null; }
-    if (c.t > 10 && !g.opening) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null });
+    if (follow(c, dt, 2.7, c.seen.x, c.seen.z)) { c.seen = around(g, rush(g) ? M.EXIT : c.seen, rush(g) ? 7 : 4); c.path = null; }
+    if (c.t > 10 && !rush(g)) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null });
   } else if (c.wait > 0) c.wait -= dt; // it stands still and listens
   else if (!c.goal || follow(c, dt, 1.7, c.goal.x, c.goal.z)) { if (c.goal) c.wait = 2.5; c.goal = around(g, pick(g, up), 14); c.path = null; }
 }
@@ -390,7 +394,7 @@ function kill(g, how, p) {
   const doc = how === 'doctor'; if (doc) Object.assign(g.doc, { on: false, path: null }), g.dark = DARK_TIME - 60; else drop(g);
   g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat, beast: g.cat.beast });
   if (!g.coop) { g.over = 'dead'; return; }
-  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false }); if (g.rules) { Object.assign(g.cat, { wind: 0, tired: true }); g.rules.fallen(g, p); return; }
+  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false }); if (g.rules) { Object.assign(g.cat, { wind: 0, tired: true, charge: 1, grace: g.rules.cool(g.cat) }); g.rules.fallen(g, p); return; }
   if (g.opening) { g.cat.mode = 'search'; g.cat.seen = { x: g.cat.x, z: g.cat.z }; if (!active(g).length && !g.leave) { g.opening = false; g.shutter = 0; M.world.exitOpen = false; g.cat.mode = 'roam'; job(g, 'tapes').done = false; g.events.push({ type: 'shut' }); } }
 }
 

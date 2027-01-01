@@ -1,16 +1,16 @@
 // The building you are in: where walls are, what is in the way, how to get somewhere.
 // One grid cell is one metre. No Three.js here, so the tests can run it.
-import { SIZE } from './sizes.js';
+import { SIZE, SHAPE } from './sizes.js';
 import { MAPS, UP, RISE } from './maps.js';
 
 export { MAPS, UP, RISE };
 export const DOOR_HIGH = 2.45;
-export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, BOXES, STARTS, LAIRS, CROWD, solids;
+export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, EXITS, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, BOXES, STARTS, LAIRS, CROWD, solids;
 let cells, near, free, from;
 
 export function load(name) {
   ({ id, W, H, ROOMS, DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, BOXES, STARTS, LAIRS, crowd: CROWD } = MAPS[name]);
-  cells = new Array(W * H).fill(null); free = new Uint8Array(W * H); from = new Int32Array(W * H);
+  EXITS = MAPS[name].EXITS || [EXIT]; cells = new Array(W * H).fill(null); free = new Uint8Array(W * H); from = new Int32Array(W * H);
   for (const [room, r] of Object.entries(ROOMS)) for (let z = r.at[1]; z <= r.at[3]; z++) for (let x = r.at[0]; x <= r.at[2]; x++) if (!(r.stair && x === STAIRS.x + 2 && (z % UP) - STAIRS.z > 1)) cells[z * W + x] = { room, high: r.high }; // a wall between the two flights
   for (const r of Object.values(ROOMS)) for (const [a, c, d, e] of r.walls || []) for (let z = c; z <= e; z++) for (let x = a; x <= d; x++) cells[(r.at[1] + z) * W + r.at[0] + x] = null; // pillars and walls inside a room
   for (const [x0, z0, x1, z1, room] of DOORS) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cells[z * W + x] = { room, high: DOOR_HIGH, door: true };
@@ -48,7 +48,7 @@ function furnish() {
     const s = SIZE[q.id], a = q.turn * Math.PI / 180, c = Math.cos(a), n = Math.sin(a);
     const top = q.y + s[4] * q.s;
     if (q.y > 0.4 || top < 0.24 || q.id === 'football' || /^(shutter|pipe)_/.test(q.id)) continue; // flat on the wall: nothing to walk into
-    solids.push(box(q, s, c, n));
+    for (const r of SHAPE[q.id] || [[s[0], s[2], s[3], s[5]]]) solids.push(box(q, [r[0], 0, r[1], r[2], 0, r[3]], c, n)); // a slide is not a block: walk round it and under it
   }
   for (const l of LAMPS) if (l.kind !== 'e' && ROOMS[roomAt(l.x, l.z)].light?.[2] === 0) solids.push({ x0: l.x - 0.15, x1: l.x + 0.15, z0: l.z - 0.15, z1: l.z + 0.15 }); // lamp posts
   if (GLASS) solids.push({ x0: GLASS.x - 0.06, x1: GLASS.x + 0.06, z0: GLASS.z0, z1: GLASS.z1, glass: true }, { x0: GLASS.x0, x1: GLASS.x, z0: GLASS.z1 - 0.06, z1: GLASS.z1 + 0.06, pen: true });
@@ -64,7 +64,7 @@ function box(q, s, c, n) {
 export const world = { penOpen: false, exitOpen: false };
 const wall = (x, z) => {
   if (at(x, z)) return false;
-  return !(world.exitOpen && z < EXIT.z && z >= 0 && Math.abs(x + 0.5 - EXIT.x) < EXIT.w / 2);
+  return !(world.exitOpen && z >= 0 && z < H && EXITS.some((e) => (e.south ? z >= e.z : z < e.z) && Math.abs(x + 0.5 - e.x) < e.w / 2));
 };
 const active = (s) => !(s.pen && world.penOpen);
 
