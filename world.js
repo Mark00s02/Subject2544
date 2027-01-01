@@ -115,13 +115,25 @@ export async function loadProps(id) {
 }
 const place = (q) => new THREE.Matrix4().compose(new V(q.x, q.y || 0, q.z), new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), (q.turn || 0) * Math.PI / 180), new V(1, 1, 1).multiplyScalar(q.s || 1));
 
+// Whatever is not on the floor is set down on what is really under it: a shelf, a table top, earth in a planter. Measured, because nobody gets forty heights right by hand
+const ON_WALL = /^(power_box|fancy_picture|ornate_mirror|shutter_|korean_public|airduct|overhead_crane|pipe_)/;
+function settle(props) {
+  const ray = new THREE.Raycaster(), down = new V(0, -1, 0), skin = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), small = [-0.06, 0, -0.06, 0.06, 0.1, 0.06];
+  const loose = [...M.PROPS.filter((q) => q.y > 0.02 && !ON_WALL.test(q.id)).map((q) => ({ x: q.x, z: q.z, y: q.y, box: SIZE[q.id].map((v) => v * q.s), turn: q.turn, q, set: (y) => { q.y = y; } })), ...[...M.TAPE_SPOTS, ...M.NOTES].map((q) => ({ ...q, box: small, turn: 0, set: (y) => { q.y = y; } })), ...M.SPOTS.map((q) => ({ x: q[0], z: q[1], y: q[2], box: small, turn: 0, set: (y) => { q[2] = y; } }))];
+  for (const o of loose.filter((l) => l.y > 0.02).sort((a, b) => a.y - b.y)) {
+    const under = M.PROPS.filter((q) => q !== o.q && !ON_WALL.test(q.id) && Math.hypot(q.x - o.x, q.z - o.z) < 4 && (q.y || 0) < o.y).flatMap((q) => props[q.id].map((part) => { const m = new THREE.Mesh(part.geo, skin); m.matrixWorld.copy(place(q)); return m; }));
+    const a = o.turn * Math.PI / 180, c = Math.cos(a), n = Math.sin(a), b = o.box, foot = o.y + b[1], steps = o.q?.id === 'mall_tree' ? [0.5] : [0.12, 0.5, 0.88]; let gap = foot; ray.far = foot + 0.05; // a tree stands on its trunk
+    for (const u of steps) for (const v of steps) { const x = b[0] + (b[3] - b[0]) * u, z = b[2] + (b[5] - b[2]) * v; if (o.q?.id === 'mall_tree') ray.set(new V(o.x, foot + 0.05, o.z), down); else ray.set(new V(o.x + x * c + z * n, foot + 0.05, o.z - x * n + z * c), down); const hit = ray.intersectObjects(under, false)[0]; if (hit) gap = Math.min(gap, hit.distance - 0.05); }
+    o.set(o.y - gap);
+  }
+}
 function furniture(scene, props, glow) {
-  const wall = (l) => [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([x, z]) => !M.roomAt(l.x + x * 0.3, l.z + z * 0.3)) || [0, -1]; // over a doorway: the wall to the north
-  const lamp = (l) => { const at = M.ROOMS[M.roomAt(l.x, l.z)]; if (l.kind !== 'e' && at.light) return { id: at.light[0], s: at.light[1], x: l.x, z: l.z, y: at.light[2] ?? at.high, glow: l.kind }; if (l.kind !== 'e') return { id: 'tube', x: l.x, z: l.z, y: l.y + 0.05, glow: l.kind }; const [dx, dz] = wall(l); return { id: 'industrial_wall_lamp', x: dx ? Math.round(l.x) : l.x, z: dz ? Math.round(l.z) : l.z, y: l.y, turn: Math.atan2(-dx, -dz) * 180 / Math.PI, glow: 'e' }; };
+  const wall = (l) => { const to = [[0, 1], [0, -1], [1, 0], [-1, 0]], at = ([x, z]) => M.cell(Math.floor(l.x + x * 0.3), Math.floor(l.z + z * 0.3)); return to.find((d) => !at(d)) || to.find((d) => at(d).door) || to[1]; }; // or over a doorway
+  const lamp = (l) => { const at = M.ROOMS[M.roomAt(l.x, l.z)]; if (l.kind !== 'e' && at.light) return { id: at.light[0], s: at.light[1], x: l.x, z: l.z, y: at.light[2] ?? at.high, glow: l.kind }; if (l.kind !== 'e') return { id: 'tube', x: l.x, z: l.z, y: at.high - 0.03, glow: l.kind }; const [dx, dz] = wall(l); return { id: 'industrial_wall_lamp', x: dx ? Math.round(l.x) : l.x, z: dz ? Math.round(l.z) : l.z, y: l.y, turn: Math.atan2(-dx, -dz) * 180 / Math.PI, glow: 'e' }; };
   const extra = [
     ...M.CLOCKS.map((c) => ({ id: 'wall_clock', s: 1.2, ...c })), ...M.ALARMS.map((a) => ({ id: 'fire_alarm', y: 1.5, ...a })),
     ...M.LAMPS.map(lamp),
-    ...M.CAMS.map((c) => ({ id: 'security_camera_01', x: c.x, z: c.z, y: c.y - 0.1, turn: Math.atan2(c.to[0] - c.x, c.to[2] - c.z) * 180 / Math.PI })),
+    ...M.CAMS.map((c) => { const a = Math.atan2(c.to[0] - c.x, c.to[2] - c.z), x = Math.sin(a), z = Math.cos(a); let d = 0; while (d < 1 && M.roomAt(c.x - x * (d + 0.3), c.z - z * (d + 0.3))) d += 0.01; const up = d > 0.5; if (up) d = 0; return { id: 'security_camera_01', x: c.x - x * d, z: c.z - z * d, y: up ? M.cell(Math.floor(c.x), Math.floor(c.z)).high - 0.26 : c.y - 0.1, turn: a * 180 / Math.PI }; }), // back until its bracket is on the wall, or up to the ceiling
   ];
   const sets = {};
   for (const q of [...M.PROPS, ...extra]) (sets[`${q.id}|${q.glow ? M.roomAt(q.x + Math.sin((q.turn || 0) * Math.PI / 180) * 0.2, q.z + Math.cos((q.turn || 0) * Math.PI / 180) * 0.2) : M.roomAt(q.x, q.z)}|${q.glow || ''}`] ||= []).push(q);
@@ -162,7 +174,7 @@ const fog = (w, h, y0, k) => { const g = new THREE.PlaneGeometry(w, h, 12, 12), 
 export function build(world, props) {
   const scene = new THREE.Group(); world.add(scene);
   const W = { root: scene, gone() { world.remove(scene); scene.traverse((m) => { m.geometry?.dispose(); m.dispose?.(); for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap']) m.material?.[k]?.dispose(); }); }, glow: { e: new THREE.MeshBasicMaterial({ map: props.industrial_wall_lamp.find((p) => /glass/.test(p.mat.name)).mat.map }), m: new THREE.MeshBasicMaterial(), f: new THREE.MeshBasicMaterial() } };
-  rooms(scene); furniture(scene, props, W.glow);
+  rooms(scene); settle(props); furniture(scene, props, W.glow);
   const box = (w, h, d, x, y, z, mat, turn = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   const own = (x, y, z) => ({ value: new V(...lightAt(x, y, z)) });
   const std = (o, x, y, z) => lit(new THREE.MeshStandardMaterial(o), own(x, y, z));

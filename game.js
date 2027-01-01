@@ -179,10 +179,10 @@ function walkYou(g, dt, input) {
   const other = y.beast || y.lost; y.crouch = !!input.crouch && !other; const [walk, fast] = other ? g.rules.pace(g, y) : [2.6, 4.75];
   let f = input.forward || 0, s = input.side || 0;
   const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; }
-  const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired && fast > walk;
+  const run = input.run && !y.game && n > 0.1 && f > -0.1 && !y.crouch && !y.tired && fast > walk;
   if (run && !y.lost) { y.breath -= dt / (y.beast ? WIND : 6.5); if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
   else if (!(y.beast && y.rest > 1.2)) { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
-  const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1) * (y.held > 0 ? 0 : y.limp > 0 ? 0.6 : 1);
+  const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1) * (y.held > 0 || y.game ? 0 : y.limp > 0 ? 0.6 : 1);
   const sin = Math.sin(y.yaw), cos = Math.cos(y.yaw), ox = y.x, oz = y.z;
   y.x += (-sin * f + cos * s) * v * dt; y.z += (-cos * f - sin * s) * v * dt;
   M.collide(y, 0.3); if (other) for (const e of M.EXITS) y.z = e.south ? Math.min(y.z, e.z - 0.4) : Math.max(y.z, e.z + 0.4); // the ways out are not for them

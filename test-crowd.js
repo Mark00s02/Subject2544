@@ -5,6 +5,7 @@ import * as M from './map.js';
 import * as G from './game.js';
 import * as C from './crowd.js';
 import * as Arms from './arms.js';
+import * as B from './breakers.js';
 import * as N from './net.js';
 import { SIZE } from './sizes.js';
 
@@ -24,6 +25,16 @@ if (mine()) { // every corner can be reached, and nothing blocks a door
   for (const [i, a] of floor.entries()) for (const b of floor.slice(i + 1)) if (far(a, b) < 5) { const p = box(a), q = box(b), w = Math.min(p[2], q[2]) - Math.max(p[0], q[0]), d = Math.min(p[3], q[3]) - Math.max(p[1], q[1]); if (w > 0.12 && d > 0.12) bad.push(`${a.id} and ${b.id} overlap at ${a.x.toFixed(1)},${a.z.toFixed(1)}`); }
   assert(!bad.length, '\n' + bad.join('\n'));
 }
+if (mine()) { // on every map: nothing stands in a doorway, and what hangs on a wall has a wall behind it, all of it
+  const bad = []; for (const id of Object.keys(M.MAPS)) {
+    M.load(id); const turn = (q, s, u, w) => { const a = q.turn * Math.PI / 180, c = Math.cos(a), n = Math.sin(a); return [q.x + (u * c + w * n) * q.s, q.z + (w * c - u * n) * q.s]; };
+    const box = (q) => { const s = SIZE[q.id], P = [[0, 2], [0, 5], [3, 2], [3, 5]].map(([i, j]) => turn(q, s, s[i], s[j])), X = P.map((p) => p[0]), Z = P.map((p) => p[1]); return [Math.min(...X), Math.min(...Z), Math.max(...X), Math.max(...Z)]; };
+    const things = [...M.PROPS.filter((q) => q.y < 2 && q.y + SIZE[q.id][4] * q.s > 0.24 && !/^pipe_/.test(q.id)).map((q) => [q.id, box(q), 0.9]), ...M.LAMPS.filter((l) => l.kind !== 'e' && M.ROOMS[M.roomAt(l.x, l.z)].light?.[2] === 0).map((l) => ['street lamp', [l.x - 0.25, l.z - 0.25, l.x + 0.25, l.z + 0.25], 1.5])];
+    for (const [x0, z0, x1, z1] of M.DOORS) for (const [what, r, deep] of things) { const ns = !(M.cell(x0 - 1, z0) && M.cell(x1 + 1, z0)), d = ns ? [x0, z0 - deep, x1 + 1, z1 + 1 + deep] : [x0 - deep, z0, x1 + 1 + deep, z1 + 1]; if (Math.min(d[2], r[2]) - Math.max(d[0], r[0]) > 0.25 && Math.min(d[3], r[3]) - Math.max(d[1], r[1]) > 0.25) bad.push(`${id}: ${what} in front of the door at ${x0},${z0}`); }
+    for (const q of M.PROPS) if (/^(power_box|fancy_picture|ornate_mirror|shutter_|korean_public)/.test(q.id)) { const s = SIZE[q.id]; for (const u of [s[0], (s[0] + s[3]) / 2, s[3]]) { const [x, z] = turn(q, s, u, s[2] - 0.06 / q.s); if (M.roomAt(x, z)) bad.push(`${id}: ${q.id} at ${q.x.toFixed(1)},${q.z.toFixed(1)} has no wall behind it`); } }
+    for (const l of M.LAMPS) if (l.kind === 'e' && ![[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([x, z]) => { const c = M.cell(Math.floor(l.x + x), Math.floor(l.z + z)); return !c || c.door && l.y > 2.55; })) bad.push(`${id}: red lamp at ${l.x},${l.z} in the air`);
+  } M.load('town'); assert(!bad.length, '\n' + [...new Set(bad)].join('\n'));
+}
 // ---------- the rules ----------
 const honestSeat = (g) => C.people(g)[0].seat;
 const noDoctor = (n) => { for (let s = 3; ; s++) { const g = C.newCrowd(seeded(s), crowd(n), 0, { foes: 'people', count: 3 }); if (!g.cats.some((c) => c.beast === 'wren')) { g.spikes = []; return g; } } };
@@ -36,7 +47,7 @@ if (mine()) { // the same number gives the same game everywhere
 if (mine()) { // the computer's monsters hunt, each on its own; the way out opens; whoever gets there is free
   log = []; const g = C.newCrowd(seeded(8), crowd(28), 0, { foes: 'ai', count: 3 }), at = g.cats.map((c) => ({ x: c.x, z: c.z })); walk(g, C.HEAD_START - 1); assert(g.cats.every((c, i) => far(c, at[i]) < 0.1), 'they wait'); const t = process.hrtime.bigint(); walk(g, 90); const ms = Number(process.hrtime.bigint() - t) / 1e6 / 1800;
   assert(g.cats.every((c, i) => far(c, at[i]) > 3), 'all of them move'); assert(log.some((e) => e.type === 'dead' && C.BEASTS[e.beast]), 'people who stand still get caught'); assert(ms < 8, `one step takes ${ms.toFixed(1)} ms`); console.log(`one step of the rules with 28 people and 3 monsters: ${ms.toFixed(2)} ms`);
-  for (const c of g.cats) c.mode = 'pen'; log = []; let n = 1; for (const b of g.boxes) { const p = G.active(g)[n++]; if (!C.todo(g)) break; Object.assign(p, { x: b.x, z: b.z, work: true }); walk(g, C.WORK + 0.5); p.work = false; } assert(!C.todo(g) && g.opening); walk(g, G.SHUTTER_TIME + 1); assert(M.world.exitOpen && log.some((e) => e.type === 'open'));
+  for (const c of g.cats) c.mode = 'pen'; log = []; let n = 1; for (const b of g.boxes) { b.game = 'hold'; const p = G.active(g)[n++]; if (!C.todo(g)) break; Object.assign(p, { x: b.x, z: b.z, work: true }); walk(g, C.WORK + 0.5); p.work = false; } assert(!C.todo(g) && g.opening); walk(g, G.SHUTTER_TIME + 1); assert(M.world.exitOpen && log.some((e) => e.type === 'open'));
   const [a, b] = G.active(g); a.x = M.EXIT.x; a.z = 0.8; walk(g, 0.1); assert(a.out && !a.lost); for (const p of C.people(g)) p.down = 0; walk(g, C.GATE + 1); assert.equal(g.over, 'out'); assert(b.lost); assert.deepEqual(C.result(g).free.map((p) => p.name), [a.name]);
 }
 if (mine()) { // everything can be used from its own room, and nothing through a wall
@@ -44,10 +55,10 @@ if (mine()) { // everything can be used from its own room, and nothing through a
   for (const [kind, o] of things) { let near = 0; const home = o.room || M.roomAt(o.outX, o.outZ); for (let a = 0; a < 6.28; a += 0.2) for (const d of [0.9, 1.3, 1.7, 2]) { const x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d; if (!M.walkable(x, z)) continue; Object.assign(y, { x, z, yaw: a }); const t = G.target(g); if (t?.kind !== kind || (kind === 'hide' ? t.hide !== o : g.boxes[t.i] !== o)) continue; near++; assert(M.sees(x, z, o.outX ?? x, o.outZ ?? z) && (M.roomAt(x, z) === home || M.DOORS.some(([a0, b0, a1, b1]) => x > a0 - 1 && x < a1 + 2 && z > b0 - 1 && z < b1 + 2) || M.sees(x, z, o.x, o.z)), `${kind} ${o.x},${o.z} from ${M.roomAt(x, z)}`); } assert(near > 2, `${kind} at ${o.x},${o.z} cannot be used`); }
 }
 if (mine()) { // a breaker that looks finished to a guest, who gets rounded numbers, is finished for the host too: or nobody works on it any more and the exit never opens
-  for (const start of [0, 0.001, 0.003, 0.0047]) { const g = C.newCrowd(seeded(2), crowd(5), 0, { count: 2 }), b = g.boxes[0]; g.you = g.crew[4]; g.time = 50; b.done = start; Object.assign(g.crew[0], { x: b.x, z: b.z, work: true }); for (const q of g.boxes.slice(1, 4)) q.done = 1; for (let n = 0; n < 2000 && !g.opening; n++) { for (const c of g.cats) c.mode = 'pen'; G.step(g, 1 / 60, null); if (Math.round(b.done * 100) / 100 >= 1) assert(b.done === 1 && g.opening, `stuck at ${b.done}`); } assert(g.opening); }
+  for (const start of [0, 0.001, 0.003, 0.0047]) { const g = C.newCrowd(seeded(2), crowd(5), 0, { count: 2 }), b = g.boxes[0]; b.game = 'hold'; g.you = g.crew[4]; g.time = 50; b.done = start; Object.assign(g.crew[0], { x: b.x, z: b.z, work: true }); for (const q of g.boxes.slice(1, 4)) q.done = 1; for (let n = 0; n < 2000 && !g.opening; n++) { for (const c of g.cats) c.mode = 'pen'; G.step(g, 1 / 60, null); if (Math.round(b.done * 100) / 100 >= 1) assert(b.done === 1 && g.opening, `stuck at ${b.done}`); } assert(g.opening); }
 }
 if (mine()) { // three at once at a breaker are quicker than one
-  const time = (k) => { const g = C.newCrowd(seeded(2), crowd(5), 0, { count: 2 }); g.you = g.crew[4]; g.cats.forEach((c) => { c.mode = 'pen'; }); g.time = 50; g.crew.slice(0, k).forEach((p) => Object.assign(p, { x: g.boxes[0].x, z: g.boxes[0].z, work: true })); let n = 0; while (g.boxes[0].done < 1 && n++ < 999) { for (const c of g.cats) c.mode = 'pen'; G.step(g, 0.05, null); } return n * 0.05; }; assert(time(3) < time(1) * 0.6 && Math.abs(time(1) - C.WORK) < 0.2);
+  const time = (k) => { const g = C.newCrowd(seeded(2), crowd(5), 0, { count: 2 }); g.you = g.crew[4]; g.boxes[0].game = 'hold'; g.cats.forEach((c) => { c.mode = 'pen'; }); g.time = 50; g.crew.slice(0, k).forEach((p) => Object.assign(p, { x: g.boxes[0].x, z: g.boxes[0].z, work: true })); let n = 0; while (g.boxes[0].done < 1 && n++ < 999) { for (const c of g.cats) c.mode = 'pen'; G.step(g, 0.05, null); } return n * 0.05; }; assert(time(3) < time(1) * 0.6 && Math.abs(time(1) - C.WORK) < 0.2);
 }
 if (mine()) { // players as monsters
   log = []; const g = noDoctor(12), by = (b) => g.crew.find((p) => p.beast === b), cat = by('copycat'), con = by('squirrel'), [v, w] = C.people(g); const put = (p, q, d = 1.5) => Object.assign(p, { x: q.x, z: q.z + d, yaw: 0 });
@@ -113,9 +124,15 @@ if (mine()) { // spikes hurt both, and come back somewhere else
 if (mine()) { // swapping, and dropping it when caught
   const { g, foe, me } = scene(), [a, b] = g.arms; Object.assign(a, { x: me.x, z: me.z }); G.act(g, me.seat, 'arm', 0); assert(a.by === me.seat); Object.assign(b, { x: me.x, z: me.z }); G.act(g, me.seat, 'arm', 1); assert(b.by === me.seat && a.by === -1); Object.assign(foe, { x: 45, z: 45 }); G.act(g, foe.seat, 'grab', me.seat); assert(me.down && b.by === -1 && far(b, me) < 0.1);
 }
-if (mine()) { // the breaker game
-  const { g, me } = scene(), b = g.boxes[0]; g.you = me; Object.assign(me, { x: b.x, z: b.z, work: true }); for (const [d, yaw] of [0, 1, 2, 3].map((i) => [1.2, i * Math.PI / 2])) { const x = b.x + Math.sin(yaw) * d, z = b.z + Math.cos(yaw) * d; if (M.walkable(x, z) && M.reach(x, z, b)) Object.assign(me, { x, z, yaw }); }
-  const until = (ok) => { for (let n = 0; n < 400 && !ok(); n++) { G.step(g, 0.02, { use: true }); log.push(...g.events.splice(0)); } assert(ok()); }; until(() => me.skill); until(() => me.skill.t > me.skill.at + 0.03); let was = b.done; C.stop(g); assert(b.done > was + 0.05, 'a hit helps'); until(() => me.skill); was = b.done; C.stop(g); assert(b.done < was - 0.05 && g.events.some((e) => e.type === 'spark'), 'a miss costs'); until(() => me.skill); until(() => !me.skill); assert(log.filter((e) => e.type === 'spark').length === 2, 'so does sleeping');
+if (mine()) { // every breaker has one game, all six kinds are there, and each can be won by who plays it well
+  const all = C.newCrowd(seeded(3), crowd(5), 0, {}).boxes.map((b) => b.game); assert.equal(new Set(all).size, 6);
+  const key = (k) => k.stun || k.wait ? '' : k.kind === 'needle' ? (k.t > k.at + 0.04 ? 'Space' : '') : k.kind === 'code' ? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'][k.list[k.n]] : k.kind === 'wires' ? `Digit${k.sockets.indexOf(k.n) + 1}` : k.kind === 'memory' && k.t >= k.list.length * B.SHOW ? `Digit${k.list[k.n] + 1}` : '';
+  for (const kind of Object.keys(B.GAMES)) for (const well of kind === 'hold' ? [true] : [true, false]) {
+    const { g, me } = scene(), b = g.boxes[0]; b.game = kind; g.you = me; let found = false; for (let a = 0; a < 6.28 && !found; a += 0.2) { const x = b.x + Math.sin(a) * 1.2, z = b.z + Math.cos(a) * 1.2; if (M.walkable(x, z)) { Object.assign(me, { x, z, yaw: a }); found = G.target(g)?.kind === 'work'; } } assert(found);
+    if (!well) b.done = 0.5; G.step(g, 0.02, {}); G.use(g); assert(!!me.game === (kind !== 'hold')); const at = { x: me.x, z: me.z }; let t = 0, wrong = 0;
+    for (; t < 40 && b.done < 1 && !(wrong && !well); t += 0.02) { const k = me.game, c = k && (well ? key(k) : { needle: k.t < k.at - 0.1 ? 'Space' : '', code: ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'][(k.list?.[k.n] + 1) % 4], wires: `Digit${(k.sockets?.indexOf(k.n) + 1) % 4 + 1}`, memory: `Digit${(k.list?.[k.n] + 1) % 4 + 1}`, volts: '' }[kind]); if (c) C.press(g, c); G.step(g, 0.02, { use: kind === 'hold', forward: 1, side: kind === 'volts' ? (well ? (k.x > 0.52 ? -1 : k.x < 0.48 ? 1 : 0) : 1) : 0 }); wrong += g.events.splice(0).filter((e) => e.type === 'spark').length; if (kind !== 'hold' && me.game) assert(far(at, me) < 0.01, 'stands still'); if (kind === 'hold') Object.assign(me, at); }
+    if (well) { G.step(g, 0.02, {}); assert(b.done === 1 && !wrong && !me.game, `${kind}: ${b.done}`); console.log(`${kind}: ${t.toFixed(0)} s`); } else { assert(wrong && b.done < 0.5, kind); if (me.game) C.press(g, 'KeyE'); assert(!me.game, 'E lets go'); }
+  }
 }
 if (mine()) { // sabotage: one breaker for a catch, and not once the exits are opening
   const { g, foe, me } = scene(), i = 0, b = g.boxes[i]; b.done = 1; Object.assign(foe, { x: b.x, z: b.z }); G.act(g, foe.seat, 'sabotage', i); assert(b.done === 1, 'nobody caught yet'); Object.assign(foe, { x: 45, z: 45 }); G.act(g, foe.seat, 'grab', me.seat); walk(g, 5); Object.assign(foe, { x: b.x, z: b.z }); G.act(g, foe.seat, 'sabotage', i); assert(b.done === 0); b.done = 1; G.act(g, foe.seat, 'sabotage', i); assert(b.done === 1, 'only once'); foe.charge = 1; g.opening = true; G.act(g, foe.seat, 'sabotage', i); assert(b.done === 1);

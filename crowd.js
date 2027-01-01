@@ -4,6 +4,7 @@
 import * as M from './map.js';
 import * as G from './game.js';
 import * as Arms from './arms.js';
+import * as B from './breakers.js';
 
 export const MOST = 30, LIVES = 3, HEAD_START = 20, ROUND = 900, GATE = 90, WORK = 16; // seconds: the monsters wait, the whole game, the open gate, one breaker for one person
 // How many breakers, by how many play
@@ -35,13 +36,13 @@ export function newCrowd(rand, crew, you, { foes = 'ai', count = 3 } = {}) {
   g.dolls = Array.from({ length: DOLLS }, () => ({ on: false, x: 0, z: 0, yaw: 0, speed: 0, step: 0, wait: 0, goal: null, path: null, repath: 0 }));
   g.cats = beasts.slice(0, foes === 'people' ? hunters.length : count).map((beast, i) => { const o = lairs[i], p = hunters[i]; if (p) Object.assign(p, { beast, torch: false, inside: -1, x: o.x, z: o.z }); return { beast, who: p ? p.seat : -1, x: o.x, z: o.z, yaw: 0, mode: 'pen', t: 0, path: null, repath: 0, seen: null, blind: 0, gaze: 0, fake: null, step: 0, speed: 0, prey: g.crew[0].seat, lit: 0, burn: 0, nerve: 1.3 }; });
   g.cat = g.cats[0]; g.you = G.who(g, you);
-  g.boxes = deal(M.BOXES).map((b) => ({ ...b, done: 0 })); const spots = deal(M.SPOTS); g.cells = spots.slice(0, 22).map(([x, z, y]) => ({ x, z, y, turn: Math.round(rand() * 360), got: false })); Arms.lay(g, spots.slice(22));
+  g.boxes = deal(M.BOXES).map((b, i) => ({ ...b, done: 0, game: Object.keys(B.GAMES)[i % 6] })); const spots = deal(M.SPOTS); g.cells = spots.slice(0, 22).map(([x, z, y]) => ({ x, z, y, turn: Math.round(rand() * 360), got: false })); Arms.lay(g, spots.slice(22));
   return g;
 }
 
 // ---------- on every computer: what the players who are monsters can do and suffer ----------
 function tick(g, dt, input) {
-  const y = g.you, t = input && target(g); y.zap = Math.max(0, (y.zap || 0) - dt); if (input) y.work = !!input.use && t?.kind === 'work' && !y.zap; skill(g, y, dt, t?.i);
+  const y = g.you, t = input && target(g); if (input) { y.work = !!input.use && t?.kind === 'work' && g.boxes[t.i].game === 'hold'; play(g, y, dt, input.side); }
   for (const p of g.crew) { p.held = Math.max(0, (p.held || 0) - dt); p.limp = Math.max(0, (p.limp || 0) - dt); p.cool = Math.max(0, (p.cool || 0) - dt); } if (!g.host) for (const c of g.cats) c.stun = Math.max(0, (c.stun || 0) - dt);
   if (y.lost) { Object.assign(y, { torch: false, work: false, crouch: false, loud: false, hide: null, fake: null }); y.stuck = g.crew.some((q) => stares(q, y)) ? 0.25 : Math.max(0, (y.stuck || 0) - dt); if (!y.stuck || y.face === undefined) y.face = y.yaw; } // face: the body stays as it was, only the eyes turn
   if (y.beast) witness(g, y);
@@ -68,18 +69,14 @@ function witness(g, y) {
 // How fast a monster or a mannequin walks and runs right now
 const pace = (g, p) => { if (p.lost) return p.stuck ? [0, 0] : [2.4, 3.6]; if (p.inside >= 0) return p.rest > 1.2 ? [0.7, 0.7] : [2.4, 2.4]; const b = BEASTS[p.beast], k = g.time < HEAD_START || p.fake ? 0 : p.dazed || p.rest > 1.2 ? 0.3 : p.burn > 0.3 ? 0.6 : 1; return [b.walk * k, b.run * k]; };
 
-// ---------- the breaker game: now and then a needle runs along a bar, and Space has to stop it in the marked part ----------
-const RUN = 1.25, ZONE = 0.17; // seconds for the whole bar, and how wide the mark is
-function skill(g, y, dt, i) {
-  if (!y.skill) { if (!y.work) return; y.wait = (y.wait ?? 2.5) - dt; if (y.wait <= 0) { y.skill = { t: 0, at: 0.35 + Math.random() * 0.45, w: ZONE, i }; g.events.push({ type: 'skill' }); } return; }
-  y.skill.t += dt / RUN; if (!y.work || y.skill.t > 1) stop(g, false);
+// ---------- the games at the breakers ----------
+function play(g, y, dt, side) {
+  const k = y.game; if (!k) return; const b = g.boxes[k.i]; if (y.down || y.out || b.done >= 1 || !todo(g) || gap(b, y) > 2.6) { y.game = null; return; }
+  tell(g, k, B.step(k, dt, side));
 }
-// Space was pressed, or it was too late
-export function stop(g, pressed = true) {
-  const y = g.you, k = y.skill; if (!k) return; const good = pressed && k.t > k.at - 0.02 && k.t < k.at + k.w + 0.02; Object.assign(y, { skill: null, wait: 2.5 + Math.random() * 2.5 }); if (!good) { y.zap = 1; y.work = false; }
-  g.events.push({ type: 'skill', good }); if (g.host) act(g, y, good ? 'good' : 'bad', k.i); else g.asks.push([good ? 'good' : 'bad', k.i]);
-}
-export function fire(g) { const y = g.you; if (y.beast || y.down || y.out || y.hide || y.work || y.cool > 0 || !Arms.armed(g, y)) return false; if (g.host) Arms.fire(g, y); else { y.cool = 0.8; g.asks.push(['fire', 0]); } return true; }
+export function press(g, code) { const k = g.you.game; if (code === 'KeyE') g.you.game = null; else tell(g, k, B.press(k, code)); }
+function tell(g, k, how) { if (!how) return; g.events.push({ type: 'skill', good: how === 'good' }); if (g.host) act(g, g.you, how, k.i); else g.asks.push([how, k.i]); }
+export function fire(g) { const y = g.you; if (y.beast || y.down || y.out || y.hide || y.work || y.game || y.cool > 0 || !Arms.armed(g, y)) return false; if (g.host) Arms.fire(g, y); else { y.cool = 0.8; g.asks.push(['fire', 0]); } return true; }
 export const { armed, apply, ARMS } = Arms;
 
 // The mannequins the Doctor could go to
@@ -87,7 +84,7 @@ export const free = (g) => g.dolls.map((_, i) => i).filter((i) => g.dolls[i].on 
 
 // What pressing E would do
 function target(g) {
-  const y = g.you; if (y.down || y.out) return null; if (y.hide) return { kind: 'unhide', label: 'Get out' };
+  const y = g.you; if (y.down || y.out || y.game) return null; if (y.hide) return { kind: 'unhide', label: 'Get out' };
   const list = [], add = (o, kind, label, i, reach = G.REACH, edge = 0.72) => { const d = gap(o, y) || 1e-6, facing = (-Math.sin(y.yaw) * (o.x - y.x) - Math.cos(y.yaw) * (o.z - y.z)) / d; if (d < reach && (facing > edge || d < 0.5) && M.reach(y.x, y.z, o)) list.push({ kind, label, i, hide: kind === 'hide' ? o : undefined, note: i, score: d - facing * 2 }); };
   if (y.beast) {
     if (y.cams) return { kind: 'possess', label: 'Possess' }; if (g.time < HEAD_START || y.dazed || y.rest) return null; if (y.fake) return { kind: 'pretend', label: 'Drop disguise' };
@@ -95,7 +92,7 @@ function target(g) {
     if (!list.length && y.beast === 'copycat') return { kind: 'pretend', label: 'Disguise' };
     if (!list.length && y.beast === 'wren') { const n = g.dolls.filter((d) => d.on).length; if (y.inside >= 0) return { kind: 'out', label: 'Step out' }; if (n < DOLLS) return { kind: 'place', label: `Place mannequin ${n + 1}/${DOLLS}` }; }
   } else {
-    g.boxes.forEach((b, i) => { if (b.done < 1 && todo(g)) add(b, 'work', `Hold to activate breaker, ${Math.floor(b.done * 20) * 5}%`, i, 2.1); });
+    g.boxes.forEach((b, i) => { if (b.done < 1 && todo(g)) add(b, 'work', `${b.game === 'hold' ? 'Hold to activate' : 'Activate'} breaker, ${Math.floor(b.done * 20) * 5}%`, i, 2.1); });
     g.arms.forEach((a, i) => { if (a.by < 0) add(a, 'arm', `Take ${Arms.ARMS[a.kind].name.toLowerCase()}, ${a.uses} uses`, i); });
     g.cells.forEach((o, i) => { if (!o.got) add(o, y.battery < 0.9 ? 'cell' : 'nope', y.battery < 0.9 ? 'Take the batteries out of the old torch' : 'An old torch. Its batteries still work', i); });
     M.NOTES.forEach((n, i) => add(n, 'note', 'Read', i)); for (const h of M.HIDES) if (!g.crew.some((p) => p.hide === h)) add(h, 'hide', 'Hide inside', undefined, 2.1);
@@ -104,7 +101,7 @@ function target(g) {
 }
 // True when it was something only this game knows
 function use(g, t) {
-  const y = g.you; if (t.kind === 'work') return true;
+  const y = g.you; if (t.kind === 'work') { const b = g.boxes[t.i]; if (b.game !== 'hold') y.game = B.begin(b.game, t.i); return true; }
   if (t.kind === 'pretend') { y.fake = y.fake ? null : M.FAKES[Math.floor(Math.random() * M.FAKES.length)]; return true; }
   if (t.kind === 'possess') { const d = g.dolls[y.cam]; Object.assign(y, { cams: false, inside: y.cam, x: d.x, z: d.z }); return true; }
   if (t.kind === 'out') { const i = y.inside; stepOut(g, y); if (!g.host) g.asks.push(['out', i]); return true; }
@@ -118,7 +115,7 @@ export function stepOut(g, p) { if (p.inside >= 0) g.dolls[p.inside].on = false;
 // ---------- the host's computer ----------
 function act(g, p, kind, i) {
   if (!p.beast) {
-    const b = g.boxes[i]; if (kind === 'arm') Arms.take(g, p, i); else if (kind === 'fire') Arms.fire(g, p); else if (['good', 'bad'].includes(kind) && b && b.done < 1 && todo(g) && gap(p, b) < 3.2) { if (kind === 'good') charge(g, b, 0.07); else { b.done = Math.max(0, b.done - 0.1); g.events.push({ type: 'spark', x: b.x, z: b.z }); G.alarm(g, b.x, b.z, 30); } }
+    const b = g.boxes[i]; if (kind === 'arm') Arms.take(g, p, i); else if (kind === 'fire') Arms.fire(g, p); else if (['good', 'bad'].includes(kind) && b && b.game !== 'hold' && b.done < 1 && todo(g) && gap(p, b) < 3.2) { if (kind === 'good') charge(g, b, B.GAMES[b.game].part); else { b.done = Math.max(0, b.done - 0.1); g.events.push({ type: 'spark', x: b.x, z: b.z }); G.alarm(g, b.x, b.z, 30); } }
     return;
   }
   if (kind === 'out') { if (p.beast === 'wren' && g.dolls[i]) { g.dolls[i].on = false; p.inside = -1; } return; }
@@ -166,7 +163,7 @@ function run(g, dt) {
     if (!d.goal) { d.goal = G.around(g, d, 14); d.path = null; } if (G.follow(d, dt, 2.2, d.goal.x, d.goal.z)) { d.goal = null; d.wait = 1 + g.rand() * 3; }
   }
   for (const b of g.boxes) {
-    if (b.done >= 1 || !todo(g)) continue; const n = G.active(g).filter((p) => p.work && !p.hide && gap(p, b) < 2.7 && M.reach(p.x, p.z, b)).length; if (!n) continue;
+    if (b.done >= 1 || b.game !== 'hold' || !todo(g)) continue; const n = G.active(g).filter((p) => p.work && !p.hide && gap(p, b) < 2.7 && M.reach(p.x, p.z, b)).length; if (!n) continue;
     charge(g, b, dt * Math.min(3, n) ** 0.7 / WORK);
   }
   if (g.opening && g.shutter < 1) { g.shutter = Math.min(1, g.shutter + dt / G.SHUTTER_TIME); if (g.shutter === 1) { M.world.exitOpen = true; g.leave = GATE; g.events.push({ type: 'open' }); } }
