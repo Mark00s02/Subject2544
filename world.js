@@ -57,7 +57,7 @@ function rooms(scene) {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const o = M.cell(x + dx, z + dz), from = o ? o.high : 0;
       if (o && o.high >= c.high) continue;
-      if (M.roomAt(x, z) === 'bay' && z + dz < M.EXIT.z && dz === -1 && Math.abs(x + 0.5 - M.EXIT.x) < M.EXIT.w / 2) { // shutter goes here
+      if (!o && M.EXITS.some((e) => dz === (e.south ? 1 : -1) && (e.south ? z + 1 === e.z : z === e.z) && Math.abs(x + 0.5 - e.x) < e.w / 2)) { // shutter goes here
         wallPiece(c, x, z, dx, dz, 3, c.high); continue;
       }
       wallPiece(c, x, z, dx, dz, from, c.high);
@@ -99,7 +99,7 @@ const loader = new GLTFLoader(), out = {};
 // The models of one building. What an earlier one already used is not fetched again
 export async function loadProps(id) {
   const { PROPS, FAKES, crowd } = M.MAPS[id];
-  const ids = [...new Set([...PROPS, ...FAKES].map((p) => p.id).concat(Object.values(M.MAPS[id].ROOMS).flatMap((r) => r.light ? r.light[0] : []), 'vintage_flashlight', 'painted_wooden_chair_01', 'wall_clock', 'fire_alarm', 'industrial_wall_lamp', crowd ? [] : ['round_wooden_table_01', 'tea_set_01', 'Shelf_01', 'portable_cassette_player', 'security_camera_01', ...Object.keys(KINDS)]))].filter((id) => !out[id]);
+  const ids = [...new Set([...PROPS, ...FAKES].map((p) => p.id).concat(Object.values(M.MAPS[id].ROOMS).flatMap((r) => r.light ? r.light[0] : []), 'vintage_flashlight', 'painted_wooden_chair_01', 'wall_clock', 'fire_alarm', 'industrial_wall_lamp', crowd ? ['taser', 'beartrap', 'portal_gun', 'spikes'] : ['round_wooden_table_01', 'tea_set_01', 'Shelf_01', 'portable_cassette_player', 'security_camera_01', ...Object.keys(KINDS)]))].filter((id) => !out[id]);
   await Promise.all(ids.map(async (id) => {
     const g = await loader.loadAsync(`assets/props/${id}.glb`); g.scene.updateMatrixWorld(true);
     const parts = []; g.scene.traverse((m) => { if (m.isMesh) parts.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material }); });
@@ -199,8 +199,7 @@ export function build(world, props) {
 
   // roller shutter: the sheet runs behind the wall above the opening
   for (const p of [...props.sheet, ...props.rails]) p.mat.color.set('#8f8373');
-  W.shutter = fit('sheet', M.EXIT.x, 1.5, M.EXIT.z - 0.05); fit('rails', M.EXIT.x, 0, M.EXIT.z + 0.01);
-  const night = fog(5, 3.4, 0.2, 0.7); night.position.set(M.EXIT.x, 1.6, -0.3); scene.add(night);
+  W.shutters = M.EXITS.map((e) => { const k = e.south ? -1 : 1, turn = e.south ? Math.PI : 0; fit('rails', e.x, 0, e.z + 0.01 * k, turn); const night = fog(5, 3.4, 0.2, 0.7); night.position.set(e.x, 1.6, e.z - 2.3 * k); night.rotation.y = turn; scene.add(night); if (e.south) { const f = new THREE.Mesh(new THREE.PlaneGeometry(5, 3).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); f.position.set(e.x, -0.002, e.z + 1.5); scene.add(f); } return fit('sheet', e.x, 1.5, e.z - 0.05 * k, turn); }); [W.shutter] = W.shutters;
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(14, 9).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex('garage_floor', 'd'), roughness: 1, emissive: '#1c252c' })); yard.position.set(M.EXIT.x, -0.002, -2.5); scene.add(yard);
   // the outside wall, only ever seen in the ending
   const brick = new THREE.MeshStandardMaterial({ map: tex('damaged_plaster', 'd'), normalMap: tex('damaged_plaster', 'n'), roughness: 1 });
@@ -235,6 +234,12 @@ export function build(world, props) {
   const ch = art.chalk();
   for (const q of M.PROPS.filter((p) => p.id === 'standing_chalkboard_01')) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.95), std({ map: ch, transparent: true, roughness: 1 }, q.x, 1, q.z)); const a = q.turn * Math.PI / 180; m.position.set(q.x + Math.sin(a) * 0.2, 0.92, q.z + Math.cos(a) * 0.2); m.rotation.set(-0.22, a, 0, 'YXZ'); scene.add(m); }
 
+  // framed photos
+  for (const [x, z, turn, w, y] of M.MAPS[M.id].PHOTOS || []) {
+    const a = turn * Math.PI / 180, nx = Math.sin(a), nz = Math.cos(a), h = w * 0.75, pic = texLoader.load('assets/art/group.webp'); pic.colorSpace = THREE.SRGBColorSpace; pic.anisotropy = 4;
+    box(w + 0.16, h + 0.16, 0.05, x, y, z, std({ ...worn, color: '#a8825c' }, x + nx * 0.3, y, z + nz * 0.3), a); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), std({ map: pic, color: '#7d7d7d', roughness: 1 }, x + nx * 0.3, y, z + nz * 0.3)); m.position.set(x + nx * 0.03, y, z + nz * 0.03); m.rotation.y = a; scene.add(m);
+  }
+
   // notes and tapes
   const nt = art.note();
   for (const n of M.NOTES) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.308).rotateX(-Math.PI / 2), std({ map: nt, roughness: 0.9 }, n.x, n.y + 0.3, n.z)); m.position.set(n.x, n.y + 0.012, n.z); m.rotation.y = n.turn * Math.PI / 180; scene.add(m); }
@@ -249,6 +254,9 @@ export function build(world, props) {
   const glint = art.glint();
   // old torches with good batteries
   W.makeCell = (c) => { const g = new THREE.Group(), o = own(c.x, c.y + 0.2, c.z); for (const p of props.vintage_flashlight) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), o)); m.castShadow = m.receiveShadow = true; g.add(m); } g.position.set(c.x, c.y, c.z); g.rotation.y = c.turn * Math.PI / 180; g.scale.setScalar(1.15); scene.add(g); return g; };
+  // a weapon or a trap. `put` moves it and lights it for the new place
+  W.makeGear = (id, s = 1) => { const g = new THREE.Group(), body = new THREE.Group(), o = { value: new V() }; g.add(body); for (const p of props[id]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), o)); m.name = p.mat.name; m.castShadow = m.receiveShadow = true; body.add(m); } body.scale.setScalar(s); g.visible = false; scene.add(g); let was = '';
+    return { g, body, put(x, y, z) { g.position.set(x, y, z); const k = `${x.toFixed(1)},${z.toFixed(1)}`; if (k !== was) { was = k; o.value.set(...lightAt(x, y + 0.4, z)); } } }; };
   W.makeLoot = (l) => {
     const g = new THREE.Group(), o = own(l.x, l.y + 0.3, l.z), k = scale(l.kind), body = new THREE.Group(); body.scale.setScalar(k); body.position.y = lift(l.kind); g.add(body);
     for (const p of props[l.kind]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), o)); m.castShadow = m.receiveShadow = true; body.add(m); }

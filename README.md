@@ -61,24 +61,42 @@ the Yellow Rooms.
 - **Survival:** Copycat, Conker and Hush are AI hunters, two or three at once.
 - **Versus:** two or three random players are the hunters. With two players, one is.
 
-Activate 5 of the 9 breakers (hold E, up to three survivors per breaker) to open the exit at the north end of Mill Lane. It
-takes 26 seconds to open and stays open for 90: follow the green light and run through it. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to all survivors.
+Activate the breakers (hold E, up to three survivors per breaker) to open both exits: north on Mill Lane, south on South Lane. They
+take 26 seconds to open and stay open for 90: follow the green lights and run through one.
+
+| Players | 1-5 | 6-10 | 11-15 | 16-25 | 26-30 |
+|---|---|---|---|---|---|
+| Breakers to activate, of 15 | 4 | 8 | 10 | 13 | 15 |
+
+While you hold E, a needle runs along a bar now and then. Press Space when it is in the mark: a hit speeds the breaker up, a miss costs progress and hunters hear the sparks. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to all survivors.
 
 **Mannequins:** survivors have 3 lives and respawn at a random spot, at least 30 metres from every hunter where possible. Out of lives, you turn into a mannequin. You can walk around, but only while no
 survivor has you in view. Hunters looking at you does not stop you. Mannequins cannot escape, talk or use anything.
 
+**Weapons** lie around town, each with 2 to 6 uses. You carry one, and click to use it. An empty one turns up somewhere else.
+
+| Weapon | |
+|---|---|
+| Taser | stuns a hunter for 4 seconds, up to 8 metres away |
+| Bear trap | goes on the floor and holds the first hunter who steps in it for 6 seconds |
+| Portal gun | sends a hunter to another part of town, up to 16 metres away |
+
+A stunned hunter cannot attack, and cannot be stunned again for 4 seconds afterwards. **Spikes** lie at random places too and hurt everyone: survivors are held, limp and make noise, hunters are stunned.
+
+**Sabotage:** a hunter who makes a catch can switch one active breaker off again (E), until the exits start opening. **Camping:** a hunter who stays at an open exit for 10 seconds cannot attack until they have moved away.
+
 | Hunter | |
 |---|---|
-| Copycat | heavy and slow. E: disguise as furniture |
-| Conker | fastest hunter. Torchlight stuns him for 3 seconds and turns him away |
-| Hush | near blind. Noise shows through walls, but it does not tell survivors from other hunters |
-| The Doctor | Versus only. E: place a walking mannequin, 3 at most. Q: look through them, A and D switch, E possesses one. Stepping out or catching uses it up |
+| Copycat | 6 second attack cooldown. Heavy and slow. E: disguise as furniture |
+| Conker | 9 seconds. Fastest hunter. Torchlight stuns him for 3 seconds and turns him away |
+| Hush | 7 seconds. Near blind. Noise shows through walls, but it does not tell survivors from other hunters |
+| The Doctor | 8 seconds. Versus only. E: place a walking mannequin, 3 at most. Q: look through them, A and D switch, E possesses one. Stepping out or catching uses it up |
 
 Every hunter has a 25% chance to be the Doctor in a game with 2 hunters, 15% with 3. There is never more than one. His mannequins walk
 even while you watch them; players who became mannequins cannot.
 
 Hunters see in the dark, and grab with a click. E opens a cabinet, but only one they saw a survivor enter. They can sprint for 13 seconds, twice as long as survivors. A catch
-empties their stamina and starts a 4 second cooldown. The host's
+empties their stamina and starts their attack cooldown. The host's
 computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s upload.
 
 | Key | |
@@ -87,6 +105,8 @@ computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s u
 | Shift | run. It hears you |
 | C | tap to crouch, silent; tap again or run to get up |
 | E | use, read, hide |
+| Click | weapon; grab as a hunter |
+| Space | stop the needle at a breaker |
 | F | torch |
 | M | floor plan |
 | Tab | jobs and quota |
@@ -102,7 +122,7 @@ With friends and your microphone on, Hush comes when you talk near it. The game 
 **Tips:** cabinets only work if it did
 not see you climb in; there are two in the Loading Bay for when the shutter goes up. The dummies move when you look away.
 
-`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays Lockdown with 30 pretend players.
+`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays Lockdown with 30 pretend players. `node test-crowd.js 1/4` to `4/4` run its parts side by side.
 
-Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of Lockdown, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of Lockdown, `arms.js` its weapons and traps, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.
