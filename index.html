@@ -31,34 +31,34 @@
   <div class="tag">
     <h1>Subject <br>2544</h1>
     <p id="blurb">The toy that says what you say.</p>
-    <div id="solo"><div id="buttons"><label id="where">Building <select id="map" disabled></select></label><button id="play" disabled>Loading</button><button id="friends" disabled>Go in with friends</button><button id="big" disabled>Big game, up to 30</button><button id="restart" hidden>Start over</button><button id="quit" hidden>Main menu</button><button id="setup">Settings</button></div></div>
+    <div id="solo"><div id="buttons"><label id="where">Map <select id="map" disabled></select></label><button id="play" disabled>Loading</button><button id="friends" disabled>Co-op</button><button id="big" disabled>Lockdown</button><button id="restart" hidden>Restart</button><button id="quit" hidden>Main menu</button><button id="setup">Settings</button></div></div>
     <form id="settings" hidden>
       <label>Mouse speed <input id="sMouse" type="range" min="0.3" max="2.5" step="0.1"></label>
       <label>Volume <input id="sVol" type="range" min="0" max="1" step="0.05"></label>
       <label>Music <input id="sMusic" type="range" min="0" max="1.5" step="0.05"></label>
-      <label>Friends' voices <input id="sCalls" type="range" min="0" max="2" step="0.05"></label>
+      <label>Voice chat <input id="sCalls" type="range" min="0" max="2" step="0.05"></label>
       <label>Brightness <input id="sBright" type="range" min="0.6" max="2" step="0.05"></label>
     </form>
     <div id="lobby" hidden>
       <form id="door">
-        <label>Your name <input id="who" maxlength="14" autocomplete="off" required></label>
-        <button type="button" id="host">Start a crew</button>
-        <label>Or join with a code <span><input id="codeIn" maxlength="5" autocomplete="off" spellcheck="false" required><button id="joinGo">Join</button></span></label>
+        <label>Player name <input id="who" maxlength="14" autocomplete="off" required></label>
+        <button type="button" id="host">Host lobby</button>
+        <label>Lobby code <span><input id="codeIn" maxlength="5" autocomplete="off" spellcheck="false" required><button id="joinGo">Join</button></span></label>
         <button type="button" id="back">Back</button>
       </form>
       <div id="room" hidden>
-        <p>Crew code <b id="code"></b> <button id="copy">Copy link</button></p>
+        <p>Lobby code <b id="code"></b> <button id="copy">Copy link</button></p>
         <ul id="crewList"></ul>
-        <div id="picks"><label>Game <select id="modeC"></select></label><label id="countRow">Monsters <select id="countC"><option value="2">two</option><option value="3">three</option></select></label><label id="mapRow">Building <select id="mapC"></select></label><label id="talkRow">Voices <select id="talk"><option value="near">only people close by</option><option value="all">everybody, everywhere</option></select></label></div>
-        <button id="start">Go in</button><p id="waitHost"></p>
-        <div class="row"><button id="mic">Turn my microphone on</button><button id="leave">Leave</button></div>
+        <div id="picks"><label>Mode <select id="modeC"></select></label><label id="countRow">Hunters <select id="countC"><option value="2">2</option><option value="3">3</option></select></label><label id="mapRow">Map <select id="mapC"></select></label><label id="talkRow">Voice <select id="talk"><option value="near">Proximity</option><option value="all">Global</option></select></label></div>
+        <button id="start">Start</button><p id="waitHost"></p>
+        <div class="row"><button id="mic">Turn mic on</button><button id="leave">Leave</button></div>
       </div>
       <p id="note" role="status"></p>
     </div>
   </div>
   <dl id="keys">
-    <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>run, and be heard</dd></div><div><dt>C</dt><dd>tap to crouch, silent</dd></div>
-    <div><dt>E</dt><dd>use, read, hide</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>M</dt><dd>floor plan</dd></div><div><dt>Tab</dt><dd>jobs and quota</dd></div><div><dt>V</dt><dd>microphone, with friends</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
+    <div><dt>W A S D</dt><dd>walk</dd></div><div><dt>Shift</dt><dd>sprint, loud</dd></div><div><dt>C</dt><dd>crouch, silent</dd></div>
+    <div><dt>E</dt><dd>interact</dd></div><div><dt>F</dt><dd>torch</dd></div><div><dt>M</dt><dd>map</dd></div><div><dt>Tab</dt><dd>objectives</dd></div><div><dt>V</dt><dd>voice chat</dd></div><div><dt>Esc</dt><dd>pause</dd></div>
   </dl>
 </section>
 

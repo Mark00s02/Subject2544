@@ -31,7 +31,7 @@ export const STORIES = {
   },
   // the big game: no story of its own to follow, only what the loading screen and the menu say
   town: {
-    beast: 'squirrel', blurb: 'A whole town under one roof. Up to thirty of you.', tips: ['Five breakers open the way out, at the north end of Mill Lane. Press M for the plan.', 'Three people at one breaker are twice as quick, and twice as loud.', 'Every house has a back door. Use it.', 'Copycat can be any chair in the street. Conker cannot stand a torch. Hush hears you run.', 'You can be caught twice. The third time you stay.'], notes: {},
+    beast: 'squirrel', blurb: 'Lockdown. Three hunters, one exit.', tips: ['Activate 5 breakers to open the exit on Mill Lane. M opens the map.', 'Up to 3 survivors can work on one breaker. It fills faster.', 'Every house has a back door.', 'Copycat disguises as furniture. Torchlight stuns Conker. Hush hunts by sound.', 'You have 3 lives. Lose them all and you turn into a mannequin.', 'Mannequins move when no survivor is watching.'], notes: {},
   },
   home: {
     beast: 'hush', whose: 'Matron\'s', blurb: 'The nurse that hears everything.', hint: 'It is blind, and it hears everything. Crouch with C and stay quiet. With friends, it hears your voices too.',

@@ -117,13 +117,13 @@ export async function loadCreatures(scene) {
 
   // ---- dummies ----
   dg.scene.traverse((m) => { if (m.isMesh) m.geometry.computeVertexNormals(); });
-  const dummies = Array.from({ length: Math.max(...Object.values(M.MAPS).map((m) => m.DUMMIES.length)) }, (_, i) => {
+  const doll = (i) => {
     const o = cloneRig(dg.scene), b = { value: new V() }, mix = new THREE.AnimationMixer(o);
     o.traverse((m) => { if (m.isMesh) { const joint = /Joint/.test(m.material.name); m.material = lit(new THREE.MeshStandardMaterial({ color: joint ? '#2b2622' : ['#75664d', '#65563f', '#7d705a'][i % 3], roughness: joint ? 0.8 : 0.42 }), b); m.castShadow = true; m.frustumCulled = false; } });
     const a = mix.clipAction(dg.animations.find((c) => c.name === 'Zombie_Walk_Fwd_Loop')); a.play(); mix.setTime(i * 0.37);
     if (i % 2) o.scale.set(0.96, 1.06, 0.96); scene.add(o);
-    return { o, mix, own: b };
-  });
+    return { o, mix, own: b, seat: -1 };
+  }, dummies = Array.from({ length: Math.max(...Object.values(M.MAPS).map((m) => m.DUMMIES.length)) }, (_, i) => doll(i));
 
   // ---- 2543, who does not move ----
   const other = og.scene, ob = { value: new V() }, om = new THREE.AnimationMixer(other);
@@ -151,7 +151,7 @@ export async function loadCreatures(scene) {
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
   }, crew = SUITS.map((_, i) => suit(i));
   const cats = { copycat: cat }, wren = await loadBeast(scene, 'wren');
-  return { cat, cats, wren, dummies, crew, more(n) { while (crew.length < n) crew.push(suit(crew.length)); },
+  return { cat, cats, wren, dummies, crew, more(n) { while (crew.length < n) crew.push(suit(crew.length)); while (dummies.length < n) dummies.push(doll(dummies.length)); },
     async fetch(kind) { cats[kind] ||= await loadBeast(scene, kind); }, use(kind) { for (const c of Object.values(cats)) c.root.visible = false; this.cat = cats[kind]; },
     other: { mix: om, o: holder, home() { holder.visible = M.STORY.beast === 'copycat'; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
 }
