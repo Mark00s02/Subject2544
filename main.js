@@ -12,6 +12,7 @@ import { KINDS, name as lootName } from './loot.js';
 import { SCENES, smooth } from './scenes.js';
 import { draw as drawPlan } from './floorplan.js';
 import * as Big from './crowd.js';
+import { GAMES, LOW, HIGH, lit as litSwitch } from './breakers.js';
 
 const $ = (id) => document.getElementById(id), V = THREE.Vector3;
 const TEST = new URLSearchParams(location.search).has('test');
@@ -162,7 +163,7 @@ function startLoops() {
   if (loops.amb) return;
   loops.amb = A.play('amb', { loop: true, vol: 0.35 }); loops.drone = A.play('drone1', { loop: true, vol: 0, rate: 0.7 }); loops.heart = A.play('heart', { loop: true, vol: 0 }); loops.chase = A.play('drone2', { loop: true, vol: 0, rate: 1.15 });
 }
-const intro = () => { go(); cut(['intro'], () => { A.play('switch', { vol: 0.5 }); const b = Big.BEASTS[g.you.beast]; say(b ? `Hunter: ${b.name}. ${b.about} Click to grab.` : g.rules ? `Activate ${g.need} breakers to open both exits. Hold E, and press Space when the needle is in the mark. M opens the map.` : 'You have the floor plan. M takes it out.', 9); }); };
+const intro = () => { go(); cut(['intro'], () => { A.play('switch', { vol: 0.5 }); const b = Big.BEASTS[g.you.beast]; say(b ? `Hunter: ${b.name}. ${b.about} Click to grab.` : g.rules ? `Activate ${g.need} breakers to open both exits. E starts one, each has its own minigame. M opens the map.` : 'You have the floor plan. M takes it out.', 9); }); };
 const begin = () => { if (film) endFilm(); fresh(); intro(); };
 $('play').onclick = () => { if ($('restart').hidden) begin(); else go(); };
 $('restart').onclick = () => { if (g.coop) quit(); else begin(); };
@@ -215,7 +216,7 @@ addEventListener('keydown', (e) => {
   if (mode === 'menu' || mode === 'end') return;
   if (e.code === 'KeyV' && !e.repeat && g.coop) { talkKey(); return; }
   if (e.code === 'KeyB' && !e.repeat && g.coop) airKey();
-  if (['Tab', 'Space'].includes(e.code)) e.preventDefault(); if (e.code === 'Space' && !e.repeat && mode === 'play' && g.you.skill) { Big.stop(g); return; }
+  if (['Tab', 'Space'].includes(e.code)) e.preventDefault(); if (mode === 'play' && g.you.game && /^(KeyE|Space|Arrow|Digit|Numpad)/.test(e.code)) { e.preventDefault(); if (!e.repeat) Big.press(g, e.code); return; }
   if (e.repeat) return;
   if (mode === 'scene') { if (['Space', 'Enter', 'KeyE'].includes(e.code) && film.age > 0.5) endFilm(); return; }
   keys.add(e.code);
@@ -447,7 +448,7 @@ function gear(now, dt) {
   g.spikes.forEach((s, i) => { const o = spikes[i]; o.g.visible = near(s, 26); if (!o.g.visible) return; o.put(s.x, 0.005, s.z); o.g.rotation.y = s.turn; o.rise = (o.rise || 0) + ((s.up > 0 ? 1 : 0) - (o.rise || 0)) * Math.min(1, dt * (s.up > 0 ? 25 : 5)); for (const m of o.body.children) if (/Spike/.test(m.name)) m.position.y = -0.66 * (1 - o.rise); });
   while (traps.length < g.set.length) traps.push(W.makeGear('beartrap', 1)); traps.forEach((o, i) => { const s = g.set[i]; o.g.visible = !!s && near(s, y.beast ? 3.5 : 20); if (o.g.visible) { o.put(s.x, 0.01, s.z); o.g.rotation.y = s.turn / 57.3; } }); // hunters only notice it when they are almost in it
   // what you hold yourself
-  const mine = g.you === y && idle && !y.hide && !y.down && !y.out && !y.beast && !y.work && Big.armed(g, y); if (held && held.kind !== mine?.kind) { held.g.removeFromParent(); held = null; }
+  const mine = g.you === y && idle && !y.hide && !y.down && !y.out && !y.beast && !y.work && !y.game && Big.armed(g, y); if (held && held.kind !== mine?.kind) { held.g.removeFromParent(); held = null; }
   if (mine && !held) { held = W.makeGear(mine.kind, { beartrap: 0.3, taser: 0.6, portal_gun: 0.5 }[mine.kind]); held.kind = mine.kind; held.g.traverse((m) => { m.castShadow = false; m.frustumCulled = false; if (m.material) m.material.color.multiplyScalar(0.3); }); } // the torch is right behind it
   kick = Math.max(0, kick - dt * 4); if (mine) { held.put(at.x, at.y - 0.6, at.z); held.g.visible = true; const r = new V(0.2, -0.2 + Math.sin(bob * 2) * 0.006, -0.42 + kick * 0.08).applyQuaternion(camera.quaternion); held.g.position.copy(at).add(r); held.g.quaternion.copy(camera.quaternion); held.body.rotation.set(kick * 0.25, { taser: Math.PI / 2, portal_gun: Math.PI, beartrap: 0.6 }[mine.kind], 0); }
   // stunned hunters crackle
@@ -469,10 +470,23 @@ function gearNews(e) {
   if (e.type === 'spikes') { A.play('metalslam', { ...at, vol: 1.4, rate: 1.6, reach: 6 }); if (e.who >= 0) A.play('scream_01', { ...at, vol: 1, rate: 0.9, reach: 9 }); if (me) { fear = 1; say('Spikes. You are limping, and hunters heard you.', 4); } if (e.who >= 0) alerts.push([performance.now(), e.x, e.z]); return true; }
   if (e.type === 'spark') { A.play('noise', { ...at, vol: 1.6, rate: 1.8, reach: 12 }); flash(e.x, 1.5, e.z, [3, 2, 0.8], 2.5, 0.3); alerts.push([performance.now(), e.x, e.z]); return true; }
   if (e.type === 'sabotage') { A.play('switch', { vol: 1, rate: 0.4 }); A.play('metalslam', { vol: 0.5, rate: 0.5 }); say(`Breaker sabotaged: ${e.name}. ${g.need - Big.todo(g)}/${g.need}`, 6); lampKick = 1; return true; }
-  if (e.type === 'skill') { if (e.good === undefined) A.play('switch', { vol: 0.5, rate: 2 }); else { A.play(e.good ? 'switch' : 'noise', { vol: e.good ? 0.7 : 0.8, rate: e.good ? 1.5 : 2 }); if (!e.good) { fear = 0.5; say('Missed. Hunters heard the sparks.', 2); } } return true; }
+  if (e.type === 'skill') { { A.play(e.good ? 'switch' : 'noise', { vol: e.good ? 0.7 : 0.8, rate: e.good ? 1.5 : 2 }); if (!e.good) { fear = 0.5; say('Wrong. Hunters heard the sparks.', 2); } } return true; }
   return e.type === 'moved';
 }
-function drawSkill() { const k = g.you.skill, el = $('skill'); show('skill', !!k && mode === 'play'); if (k) { el.children[0].style.left = `${k.at * 100}%`; el.children[0].style.width = `${k.w * 100}%`; el.children[1].style.left = `${Math.min(1, k.t) * 100}%`; } }
+// The breaker's game, drawn like the inside of a fuse box. Wires have a letter too, for who cannot tell the colours apart
+const WIRES = [['#d8432c', 'R'], ['#e2ad48', 'Y'], ['#4f9a52', 'G'], ['#4a78b8', 'B']];
+function drawSkill() {
+  const k = g.you.game, box = $('skill'); show('skill', !!k && mode === 'play'); if (!k) return; const [cv, p] = box.children, c = cv.getContext('2d'), ink = '#e6dabb', mark = '#e2ad48'; box.classList.toggle('bad', k.stun > 0);
+  p.textContent = `${GAMES[k.kind].how}\nE: let go. ${Math.floor(g.boxes[k.i].done * 100)}%`; c.clearRect(0, 0, 720, 260); c.globalAlpha = k.stun > 0 ? 0.35 : 1; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineCap = 'butt';
+  const fill = (col, x, y, w, h) => { c.fillStyle = col; c.fillRect(x, y, w, h); }, word = (t, x, y, size, col = ink) => { c.fillStyle = col; c.font = `700 ${size}px Barlow, sans-serif`; c.fillText(t, x, y); };
+  if (k.kind === 'needle' || k.kind === 'volts') { const volts = k.kind === 'volts', x0 = volts ? LOW : k.at, w = volts ? HIGH - LOW : k.w, x = volts ? k.x : Math.min(1, k.t); fill('#2a2520', 20, 100, 680, 60); fill(mark, 20 + 680 * x0, 100, 680 * w, 60); for (let i = 0; i <= 10; i++) fill(ink, 19 + i * 68, 168, 2, i % 5 ? 10 : 20); fill('#fff', 16 + 680 * x, 84, 8, 92); if (volts) { word('A', 40, 40, 44); word('D', 680, 40, 44); fill(ink, 220, 230, 280 * k.on / 2, 8); } }
+  else if (k.kind === 'code') k.list.forEach((d, i) => { const x = 85 + i * 110, on = i < k.n; fill(on ? mark : '#2a2520', x - 46, 84, 92, 92); c.save(); c.translate(x, 130); c.rotate([0, Math.PI, -Math.PI / 2, Math.PI / 2][d]); c.fillStyle = on ? '#1b1612' : ink; c.beginPath(); c.moveTo(0, -32); c.lineTo(28, 2); c.lineTo(10, 2); c.lineTo(10, 30); c.lineTo(-10, 30); c.lineTo(-10, 2); c.lineTo(-28, 2); c.fill(); c.restore(); });
+  else if (k.kind === 'wires') for (let i = 0; i < 4; i++) {
+    const y = 38 + i * 62, [col, letter] = WIRES[i], to = k.sockets.indexOf(i), s = WIRES[k.sockets[i]]; c.strokeStyle = col; c.lineWidth = 16; c.beginPath(); c.moveTo(90, y); if (i < k.n) c.bezierCurveTo(300, y, 400, 38 + to * 62, 590, 38 + to * 62); else c.lineTo(i === k.n ? 250 : 180, y); c.stroke();
+    word(letter, 60, y, 36, i === k.n ? '#fff' : ink); if (i === k.n) { c.strokeStyle = '#fff'; c.lineWidth = 4; c.strokeRect(36, y - 25, 48, 50); } fill(s[0], 590, y - 22, 44, 44); word(s[1], 612, y + 2, 30, '#1b1612'); word(i + 1, 672, y, 44); }
+  else for (let i = 0; i < 4; i++) { const x = 120 + i * 160, on = litSwitch(k) === i; fill(on ? mark : '#2a2520', x - 50, 40, 100, 140); fill(on ? '#fff' : '#6b6152', x - 18, on ? 56 : 112, 36, 52); word(i + 1, x, 216, 44); }
+  if (k.kind === 'memory') k.list.forEach((_, i) => fill(i < k.n ? mark : '#4a4238', 360 - k.list.length * 20 + i * 40, 10, 28, 12));
+}
 // your friends: bodies, names, torches, footsteps
 function people(now, dt) {
   const y = eyesOf(); let lit = null, ld = 10; if (g.rules) { cast(y); if (!film) mannequins(dt); } noises(y, now); wayOut(now); gear(now, dt);
@@ -547,7 +561,7 @@ function listsBig() {
   $('bag').replaceChildren(...(b ? [el('span', b.name), el('small', y.fake ? 'Disguised' : y.dazed ? 'Stunned' : y.barred ? 'Too long at the exit. Move away to attack' : y.reload ? `Attack ready in ${Math.ceil(y.reload)}` : y.tired ? 'Out of stamina' : y.inside >= 0 ? 'Inside a mannequin. E: step out. Q: switch' : b.about), ...(y.beast === 'wren' ? [el('small', `Mannequins ${g.dolls.filter((d) => d.on).length}/${Big.DOLLS}`)] : []), ...(y.charge && !g.opening ? [el('small', 'Sabotage ready. E at an active breaker')] : [])] : y.lost ? [el('span', 'Mannequin'), el('small', y.stuck ? 'Watched. You cannot move' : 'Unwatched. Move', y.stuck ? 'low' : '')] : [el('span', `Torch ${y.torch ? '' : 'off, '}${left}%`, left <= 25 ? 'low' : ''), el('small', `${chances > 1 ? `${chances} lives` : 'Last life'}${y.limp > 0 ? ', limping' : ''}`, chances > 1 && !(y.limp > 0) ? '' : 'low'), ...(gun ? [el('small', `${Big.ARMS[gun.kind].name}, ${gun.uses} ${gun.uses === 1 ? 'use' : 'uses'}`)] : [])]));
   $('crew').hidden = false; $('crew').replaceChildren(el('li', g.time < Big.HEAD_START ? `Hunters released in ${time}` : g.leave ? `Exits close in ${time}` : wait ? `Exits open in ${time}` : time), el('small', `Survivors ${all.length - lost - free}`), el('br'), el('small', `Escaped ${free}`), el('br'), el('small', `Mannequins ${lost}`), el('br'), el('small', b ? (!Talk.voice.on ? 'V: voice chat' : Talk.voice.muted ? 'Mic muted' : 'Mic on') : y.lost ? 'Voice chat off' : !Talk.voice.on ? 'V: voice chat. B: broadcast' : Talk.voice.muted ? 'Mic muted. B: broadcast' : 'Mic on. B: broadcast'));
   $('job').textContent = b || y.lost || !near ? '' : `Nearest breaker: ${near[0]}, ${Math.round(near[1] / 3) * 3} m`; $('list').hidden = !tab;
-  if (tab) $('list').replaceChildren(el('h2', b ? b.name : y.lost ? 'Mannequin' : 'Survivor'), el('p', b ? `${b.about} Click to grab. E opens a cabinet, but only one you saw a survivor enter. Shift sprints, stamina is limited. A catch empties it, starts a ${b.cool} s attack cooldown and lets you sabotage one active breaker. Camping at an open exit blocks your attack.${y.beast === 'wren' ? ' Possess a mannequin to move into it. Stepping out or catching uses it up.' : ''}` : y.lost ? 'You move only while no survivor is watching. Hunters can see you and it does not stop you.' : `Activate ${g.need} of ${g.boxes.length} breakers, then escape through the north or south exit. Up to 3 survivors per breaker. Press Space when the needle is in the mark: hit it for a boost, miss it and hunters hear the sparks. Off: ${off.join(', ')}.`), ...g.cats.map((c) => el('p', `${Big.BEASTS[c.beast].name}: ${c.who < 0 ? 'AI' : named(c.who)}`)), el('small', 'Copycat: slow, disguises as furniture. Conker: torchlight turns it away. Hush: blind, hunts by sound. The Doctor: hides in walking mannequins. Mannequins that move while you watch are his.'));
+  if (tab) $('list').replaceChildren(el('h2', b ? b.name : y.lost ? 'Mannequin' : 'Survivor'), el('p', b ? `${b.about} Click to grab. E opens a cabinet, but only one you saw a survivor enter. Shift sprints, stamina is limited. A catch empties it, starts a ${b.cool} s attack cooldown and lets you sabotage one active breaker. Camping at an open exit blocks your attack.${y.beast === 'wren' ? ' Possess a mannequin to move into it. Stepping out or catching uses it up.' : ''}` : y.lost ? 'You move only while no survivor is watching. Hunters can see you and it does not stop you.' : `Activate ${g.need} of ${g.boxes.length} breakers, then escape through the north or south exit. Each breaker has one minigame. Mistakes cost progress and hunters hear the sparks. Off: ${off.join(', ')}.`), ...g.cats.map((c) => el('p', `${Big.BEASTS[c.beast].name}: ${c.who < 0 ? 'AI' : named(c.who)}`)), el('small', 'Copycat: slow, disguises as furniture. Conker: torchlight turns it away. Hush: blind, hunts by sound. The Doctor: hides in walking mannequins. Mannequins that move while you watch are his.'));
 }
 // bag, crew and jobs: only touched when something changed
 function lists(now) {

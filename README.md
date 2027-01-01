@@ -61,14 +61,23 @@ the Yellow Rooms.
 - **Survival:** Copycat, Conker and Hush are AI hunters, two or three at once.
 - **Versus:** two or three random players are the hunters. With two players, one is.
 
-Activate the breakers (hold E, up to three survivors per breaker) to open both exits: north on Mill Lane, south on South Lane. They
+Activate the breakers to open both exits: north on Mill Lane, south on South Lane. They
 take 26 seconds to open and stay open for 90: follow the green lights and run through one.
 
 | Players | 1-5 | 6-10 | 11-15 | 16-25 | 26-30 |
 |---|---|---|---|---|---|
 | Breakers to activate, of 15 | 4 | 8 | 10 | 13 | 15 |
 
-While you hold E, a needle runs along a bar now and then. Press Space when it is in the mark: a hit speeds the breaker up, a miss costs progress and hunters hear the sparks. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to all survivors.
+Every breaker has one minigame. Press E to start it and E again to let go; you cannot walk while you play. A mistake costs progress and hunters hear the sparks. Several survivors can work on the same breaker.
+
+| Minigame | |
+|---|---|
+| Hold | hold E, faster with two or three survivors |
+| Needle | Space: stop the needle in the mark |
+| Code | enter the arrows in order |
+| Wires | press the number of the socket in the same colour |
+| Memory | watch the switches light up, then repeat with 1 to 4 |
+| Voltage | A and D: keep the voltage in the mark | Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to all survivors.
 
 **Mannequins:** survivors have 3 lives and respawn at a random spot, at least 30 metres from every hunter where possible. Out of lives, you turn into a mannequin. You can walk around, but only while no
 survivor has you in view. Hunters looking at you does not stop you. Mannequins cannot escape, talk or use anything.
@@ -106,7 +115,6 @@ computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s u
 | C | tap to crouch, silent; tap again or run to get up |
 | E | use, read, hide |
 | Click | weapon; grab as a hunter |
-| Space | stop the needle at a breaker |
 | F | torch |
 | M | floor plan |
 | Tab | jobs and quota |
@@ -124,5 +132,5 @@ not see you climb in; there are two in the Loading Bay for when the shutter goes
 
 `npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays Lockdown with 30 pretend players. `node test-crowd.js 1/4` to `4/4` run its parts side by side.
 
-Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of Lockdown, `arms.js` its weapons and traps, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of Lockdown, `arms.js` its weapons and traps, `breakers.js` the minigames, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.

@@ -6,7 +6,7 @@ import * as M from './map.js';
 import * as G from './game.js';
 import { MOST, DOLLS, stares } from './crowd.js';
 
-export const SEATS = 5, VERSION = 9;
+export const SEATS = 5, VERSION = 10;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
