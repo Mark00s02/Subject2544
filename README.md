@@ -62,7 +62,7 @@ the Yellow Rooms.
 - **Versus:** two or three random players are the hunters. With two players, one is.
 
 Activate 5 of the 9 breakers (hold E, up to three survivors per breaker) to open the exit at the north end of Mill Lane. It
-takes 26 seconds to open and stays open for 90: follow the green light and run through it. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to everyone.
+takes 26 seconds to open and stays open for 90: follow the green light and run through it. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to all survivors.
 
 **Mannequins:** survivors have 3 lives and respawn at a random spot, at least 30 metres from every hunter where possible. Out of lives, you turn into a mannequin. You can walk around, but only while no
 survivor has you in view. Hunters looking at you does not stop you. Mannequins cannot escape, talk or use anything.
@@ -91,7 +91,7 @@ computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s u
 | M | floor plan |
 | Tab | jobs and quota |
 | V | microphone on, mute |
-| B | hold to broadcast: every player hears you, wherever they are, hunters too. Also works while muted |
+| B | hold to broadcast, like a walkie-talkie: every survivor hears you, wherever they are. Hunters do not, not even Hush standing next to you. Also works while muted |
 | Esc | pause, settings, back to the main menu |
 
 Cutscenes tell the story at the start, along the way and at the end. Space skips them. There are two endings: one if it
