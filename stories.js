@@ -29,6 +29,10 @@ export const STORIES = {
       'Slip inside a library book': { title: 'Order book, last week', text: 'Conker, large: 1 (window)\nConker, small: 400, all sold by Christmas.\n\nThree hundred and twelve have come back. The boxes were empty. The customers all say the same: he was on the shelf, and then he was not.\n\nWhere are the other eighty-eight?' },
     },
   },
+  // the big game: no story of its own to follow, only what the loading screen and the menu say
+  town: {
+    beast: 'squirrel', blurb: 'A whole town under one roof. Up to thirty of you.', tips: ['Five breakers open the way out, at the north end of Mill Lane. Press M for the plan.', 'Three people at one breaker are twice as quick, and twice as loud.', 'Every house has a back door. Use it.', 'Copycat can be any chair in the street. Conker cannot stand a torch. Hush hears you run.', 'You can be caught twice. The third time you stay.'], notes: {},
+  },
   home: {
     beast: 'hush', whose: 'Matron\'s', blurb: 'The nurse that hears everything.', hint: 'It is blind, and it hears everything. Crouch with C and stay quiet. With friends, it hears your voices too.',
     lines: ['“Matron Ashdown. The new night nurse came in a crate today. It has no eyes. They say children are shy of eyes.”', '“It works. There is no crying after eight. There is no coughing after eight, either.”',

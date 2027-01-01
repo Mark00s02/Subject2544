@@ -215,5 +215,14 @@ const nurse = {
   ],
 };
 for (const [id, o] of Object.entries({ works, shop, home: nurse })) o.doctor = doctor(id);
-export const SCENES = { works, shop, home: nurse };
+// ---------- Little Wrenfield: a look round before it starts ----------
+const town = {
+  intro: [
+    { secs: 4.6, cam: [34.5, 1.7, 44.6], to: [37.5, 1.9, 44.2], look: [48, 2, 41], power: 9, line: 'Little Wrenfield. A whole town, under one roof.', start: (f) => { f.lamps = 1; f.music(); } },
+    { secs: 4.4, cam: [34.8, 1.5, 17.6], to: [31, 1.7, 16.4], look: [20, 1.6, 9], power: 16, line: 'The company built it so that children could try the toys.' },
+    { secs: 4.2, cam: [51.6, 1.4, 66.4], to: [51.6, 1.5, 68.4], look: [51.6, 1.3, 80], power: 3, line: 'Nobody remembers building this part.', start: (f) => { f.music(false); f.play('noise', { vol: 0.3, rate: 0.5 }); } },
+    { secs: 2.6, cam: [45, 1.6, 15], to: [44.6, 1.6, 13.4], look: [44.5, 1.8, 2], power: 14, line: 'There is one way out.', start: (f) => f.play('metalslam', { vol: 0.8, rate: 0.6 }) },
+  ],
+};
+export const SCENES = { town, works, shop, home: nurse };
 export const smooth = ease;

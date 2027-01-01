@@ -5,13 +5,14 @@ import { MAPS, UP, RISE } from './maps.js';
 
 export { MAPS, UP, RISE };
 export const DOOR_HIGH = 2.45;
-export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, solids;
+export let id, W, H, ROOMS, DOORS, PROPS, HIDES, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, BOXES, STARTS, LAIRS, CROWD, solids;
 let cells, near, free, from;
 
 export function load(name) {
-  ({ id, W, H, ROOMS, DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST } = MAPS[name]);
+  ({ id, W, H, ROOMS, DOORS, PROPS, TAPE_SPOTS, FAKES, DUMMIES, CAMS, LAMPS, NOTES, SPOTS, PICS, MURALS, SIGNS, CLOCKS, ALARMS, AT, STAIRS, EXIT, GLASS, START, PEN, OTHER, FAR, CALL, BOX, DESK, FUSE, CRATE, INTERCOM, STORY, NEST, BOXES, STARTS, LAIRS, crowd: CROWD } = MAPS[name]);
   cells = new Array(W * H).fill(null); free = new Uint8Array(W * H); from = new Int32Array(W * H);
   for (const [room, r] of Object.entries(ROOMS)) for (let z = r.at[1]; z <= r.at[3]; z++) for (let x = r.at[0]; x <= r.at[2]; x++) if (!(r.stair && x === STAIRS.x + 2 && (z % UP) - STAIRS.z > 1)) cells[z * W + x] = { room, high: r.high }; // a wall between the two flights
+  for (const r of Object.values(ROOMS)) for (const [a, c, d, e] of r.walls || []) for (let z = c; z <= e; z++) for (let x = a; x <= d; x++) cells[(r.at[1] + z) * W + r.at[0] + x] = null; // pillars and walls inside a room
   for (const [x0, z0, x1, z1, room] of DOORS) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) cells[z * W + x] = { room, high: DOOR_HIGH, door: true };
   HIDES = PROPS.filter((q) => q.id === 'GothicCabinet_01').map((q) => { const a = q.turn * Math.PI / 180; return { x: q.x, z: q.z, yaw: a, outX: q.x + Math.sin(a) * 1.05, outZ: q.z + Math.cos(a) * 1.05 }; });
   world.penOpen = world.exitOpen = false; furnish(); buildPaths();
@@ -22,7 +23,7 @@ export const roomAt = (x, z) => at(Math.floor(x), Math.floor(z))?.room ?? null;
 export const roomName = (o) => ROOMS[roomAt(o.x, o.z)]?.name;
 
 // ---------- floors ----------
-export const level = (z) => (z >= UP ? 1 : 0);
+export const level = (z) => (STAIRS && z >= UP ? 1 : 0);
 export const over = (z, ref) => z + (level(ref) - level(z)) * UP; // the same spot, one floor up or down
 const inStairs = (x, z) => { if (!STAIRS) return false; const v = z - level(z) * UP - STAIRS.z; return x >= STAIRS.x && x < STAIRS.x + 5 && v >= 0 && v < 8; };
 // Both on the stairs, in different copies: b's z as a sees it
@@ -49,7 +50,8 @@ function furnish() {
     if (q.y > 0.4 || top < 0.24 || q.id === 'football' || /^(shutter|pipe)_/.test(q.id)) continue; // flat on the wall: nothing to walk into
     solids.push(box(q, s, c, n));
   }
-  solids.push({ x0: GLASS.x - 0.06, x1: GLASS.x + 0.06, z0: GLASS.z0, z1: GLASS.z1, glass: true }, { x0: GLASS.x0, x1: GLASS.x, z0: GLASS.z1 - 0.06, z1: GLASS.z1 + 0.06, pen: true });
+  for (const l of LAMPS) if (l.kind !== 'e' && ROOMS[roomAt(l.x, l.z)].light?.[2] === 0) solids.push({ x0: l.x - 0.15, x1: l.x + 0.15, z0: l.z - 0.15, z1: l.z + 0.15 }); // lamp posts
+  if (GLASS) solids.push({ x0: GLASS.x - 0.06, x1: GLASS.x + 0.06, z0: GLASS.z0, z1: GLASS.z1, glass: true }, { x0: GLASS.x0, x1: GLASS.x, z0: GLASS.z1 - 0.06, z1: GLASS.z1 + 0.06, pen: true });
   near = Array.from({ length: W * H }, () => []);
   for (const s of solids) for (let z = Math.max(0, Math.floor(s.z0 - 0.6)); z <= Math.min(H - 1, Math.floor(s.z1 + 0.6)); z++) for (let x = Math.max(0, Math.floor(s.x0 - 0.6)); x <= Math.min(W - 1, Math.floor(s.x1 + 0.6)); x++) near[z * W + x].push(s);
 }
@@ -83,6 +85,8 @@ function push(o, r, x0, z0, x1, z1) {
 }
 
 // Can you see from a to b? Walls block, furniture does not.
+// Can somebody at x, z put a hand on o? Not through a wall: looks at the spot just in front of it
+export const reach = (x, z, o) => { const d = Math.hypot(o.x - x, o.z - z), k = d > 0.4 ? 0.4 / d : 1; return sees(x, z, o.x + (x - o.x) * k, o.z + (z - o.z) * k); };
 export function sees(ax, az, bx, bz) {
   bz = beside(ax, az, bx, bz);
   const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.2);

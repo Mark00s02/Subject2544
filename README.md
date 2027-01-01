@@ -1,7 +1,7 @@
 # Subject 2544
 
-First-person horror game in the browser, alone or with up to five people. You are the clearance crew of an
-abandoned building: tag what is worth money, get it into the sale crate, get out. There are three buildings, and each has
+First-person horror game in the browser, alone, with up to five people, or with up to thirty in the big game. You are the clearance crew of an
+abandoned building: tag what is worth money, get it into the sale crate, get out. There are three buildings and a town, and each building has
 its own story, its own monster and its own cutscenes.
 
 **To play:** double-click `play.bat` (needs [Node.js](https://nodejs.org)), or run `npm install` and `npm start`.
@@ -52,11 +52,35 @@ the rest have 45 seconds. The microphone is off until you turn it on. Whoever st
 only from people near you, fading with distance, or everybody hears everybody. Music and friends' voices have their own
 volume in the settings. The game runs in the browser of whoever started the crew, so when they leave, it is over.
 
+## The big game, up to 30 people
+
+**Big game, up to 30** opens a crew for Little Wrenfield, a whole town under one roof that is only used for this: a high
+street with twelve houses you can walk through, an indoor play hall, an arcade, a café, a toy shop, a schoolroom, a sick bay,
+a car park and the Yellow Rooms, which nobody remembers building. Whoever started the crew picks one of two games, each with
+two or three monsters:
+
+- **All monsters:** the computer plays Copycat, Conker and Hush, all loose at once. Also works alone.
+- **Players are monsters:** two or three of you, picked at random, are the monsters. With only two people, one is.
+
+Nine breakers hang around the town. Hold E at one to switch it on; up to three people at once are quicker. Five of them open
+the way out at the north end of Mill Lane, for 90 seconds. Caught three times, and you stay. The monsters are let loose after
+20 seconds, and after 15 minutes it is over. Voices only come from people near you.
+
+| You are | |
+|---|---|
+| Copycat | E turns you into a piece of furniture. Click or E grabs |
+| Conker | the fastest. A torch in the face stuns you for three seconds |
+| Hush | nearly blind, but every noise lights up, also through walls |
+
+Monsters see in the dark, can look into cabinets, and have to rest for four seconds after a catch. They cannot use the way out.
+Everybody's game runs through the computer of whoever started the crew: with 30 people pick somebody with a fast computer and
+an upload of at least 5 Mbit/s.
+
 | Key | |
 |---|---|
 | W A S D, mouse | walk, look |
 | Shift | run. It hears you |
-| C | crouch, silent |
+| C | tap to crouch, silent; tap again or run to get up |
 | E | use, read, hide |
 | F | torch |
 | M | floor plan |
@@ -72,7 +96,7 @@ With friends and your microphone on, Hush comes when you talk near it. The game 
 **Tips:** cabinets only work if it did
 not see you climb in; there are two in the Loading Bay for when the shutter goes up. The dummies move when you look away.
 
-`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews.
+`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays the big game with 30 pretend players.
 
-Files: `maps.js` the three buildings, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of the big game, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.

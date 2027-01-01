@@ -133,22 +133,25 @@ export async function loadCreatures(scene) {
   const holder = new THREE.Group(); holder.add(other); other.position.y -= bb.min.y; scene.add(holder);
   // ---- the crew: one hazard suit, five colours ----
   const cloth = await new THREE.TextureLoader().loadAsync('assets/tex/coverall_n.webp'); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(2.2, 2.2); cloth.anisotropy = 4;
-  const beam = glint(), crew = SUITS.map((color, i) => {
+  const beam = glint(), suit = (i) => {
+    const color = SUITS[i % SUITS.length]; let ink = INK[i % INK.length]; const cloths = [];
     const o = new THREE.Group(), body = cloneRig(wg.scene), b = { value: new V() }, mix = new THREE.AnimationMixer(body), acts = {}; o.add(body); body.scale.multiplyScalar(0.93);
-    body.traverse((m) => { if (m.isMesh) { m.material = lit(new THREE.MeshStandardMaterial({ map: m.material.map, color, roughness: 0.7, normalMap: cloth, normalScale: new THREE.Vector2(3.2, 3.2) }), b); m.castShadow = true; m.frustumCulled = false; } });
+    body.traverse((m) => { if (m.isMesh) { m.material = lit(new THREE.MeshStandardMaterial({ map: m.material.map, color, roughness: 0.7, normalMap: cloth, normalScale: new THREE.Vector2(3.2, 3.2) }), b); cloths.push(m.material); m.castShadow = true; m.frustumCulled = false; } });
     for (const c of wg.animations) acts[c.name] = mix.clipAction(c); acts.Down.setLoop(THREE.LoopOnce).clampWhenFinished = true; acts.Idle.play();
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false })); scene.add(tag);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: beam, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, color: '#ffe2b4' })); lamp.scale.setScalar(0.16); lamp.position.z = -0.17;
     const held = new THREE.Group(), stick = fg.scene.clone(), hand = body.getObjectByName('handR'); stick.traverse((m) => { if (m.isMesh) { m.material = lit(m.material.clone(), b); m.castShadow = true; } }); stick.rotation.y = Math.PI; stick.position.y = -0.07; held.add(stick, lamp); o.add(held);
     o.traverse((m) => { m.frustumCulled = false; }); tag.frustumCulled = false; o.visible = tag.visible = false; scene.add(o); // drawn once while loading, wherever they stand
     let is = 'Idle', named = '';
-    return { o, tag, lamp, held, own: b, walked: 0,
+    return { o, tag, lamp, held, own: b, walked: 0, seat: i,
+      // the big game: this body is somebody else now
+      wear(seat) { this.seat = seat; this.at = null; this.speed = 0; ink = INK[seat % INK.length]; named = ''; for (const m of cloths) m.color.set(SUITS[seat % SUITS.length]); },
       hold(pitch) { o.updateMatrixWorld(true); hand.getWorldPosition(held.position); o.worldToLocal(held.position); held.position.y -= 0.07; held.rotation.x = Math.max(-0.7, Math.min(0.7, pitch)); },
-      name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, INK[i]); tag.material.needsUpdate = true; },
+      name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, ink); tag.material.needsUpdate = true; },
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
-  });
+  }, crew = SUITS.map((_, i) => suit(i));
   const cats = { copycat: cat }, wren = await loadBeast(scene, 'wren');
-  return { cat, wren, dummies, crew,
+  return { cat, cats, wren, dummies, crew, more(n) { while (crew.length < n) crew.push(suit(crew.length)); },
     async fetch(kind) { cats[kind] ||= await loadBeast(scene, kind); }, use(kind) { for (const c of Object.values(cats)) c.root.visible = false; this.cat = cats[kind]; },
     other: { mix: om, o: holder, home() { holder.visible = M.STORY.beast === 'copycat'; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };
 }
