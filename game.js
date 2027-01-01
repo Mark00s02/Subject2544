@@ -13,13 +13,14 @@ const turnTo = (o, yaw, max) => { let d = (yaw - o.yaw) % (Math.PI * 2); if (d >
 
 // The same seed gives the same game on every computer
 export const seeded = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+export const person = (p, x, z) => ({ seat: p.seat, name: p.name, x, z, yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, crouch: false, torch: true, hide: null, stepped: 0, noise: 0, slow: 0, cams: false, cam: 0, down: 0, out: false, safe: 0, watch: 0, lives: 0, film: false, battery: 1 });
 // crew: [{ seat, name }], you: your seat
 export function newGame(rand = Math.random, crew = [{ seat: 0, name: 'You' }], you = 0) {
   M.world.penOpen = M.world.exitOpen = false; M.buildPaths();
   const g = { rand, time: 0, power: false, shutter: 0, opening: false, over: null, deaths: 0, events: [], asks: [], read: new Set(), host: true, coop: crew.length > 1, hold: 0, quiet: 0, leave: 0 };
   const spots = [...M.TAPE_SPOTS];
   g.tapes = Array.from({ length: 4 }, (_, i) => ({ ...spots.splice(Math.floor(rand() * spots.length), 1)[0], got: false, line: M.STORY.lines[i] }));
-  g.crew = crew.map((p, i) => ({ seat: p.seat, name: p.name, x: M.START.x + [0, 0.9, -0.9, 1.8, -1.8][i], z: M.START.z - [0, 0.3, 0.3, 0.8, 0.8][i], yaw: M.START.yaw, pitch: 0, breath: 1, tired: false, crouch: false, torch: true, hide: null, stepped: 0, noise: 0, slow: 0, cams: false, cam: 0, down: 0, out: false, safe: 0, watch: 0, lives: 0, film: false, battery: 1 }));
+  g.crew = crew.map((p, i) => person(p, M.START.x + [0, 0.9, -0.9, 1.8, -1.8][i], M.START.z - [0, 0.3, 0.3, 0.8, 0.8][i]));
   g.you = who(g, you);
   g.cat = { x: M.PEN.x, z: M.PEN.z, yaw: Math.PI / 2, mode: 'pen', t: 0, path: null, repath: 0, seen: null, blind: 0, gaze: 0, fake: null, step: 0, speed: 0, prey: g.crew[0].seat, lit: 0, burn: 0, nerve: 1.3 };
   g.doc = { x: M.PEN.x, z: M.PEN.z, yaw: 0, on: false, speed: 0, step: 0, path: null, repath: 0, t: 0, open: 0 }; g.dark = 0; g.warned = 0;
@@ -31,18 +32,20 @@ export function newGame(rand = Math.random, crew = [{ seat: 0, name: 'You' }], y
   return g;
 }
 export const who = (g, seat) => g.crew.find((p) => p.seat === seat);
-export const active = (g) => g.crew.filter((p) => !p.down && !p.out);
+export const active = (g) => g.crew.filter((p) => !p.down && !p.out && !p.beast); // those a monster can go after
 export const bag = (g, p) => g.loot.filter((l) => l.at === p.seat);
 export const room = (g, p) => (g.jobs.some((j) => j.id === 'haul' && j.who === p.seat) ? 5 : BAG) - bag(g, p).length;
 const job = (g, id) => g.jobs.find((j) => j.id === id);
 // Somebody left the game: what they carried stays behind, and their jobs go to someone else
-const is = (beast) => M.STORY.beast === beast;
-export function gone(g, seat) { const p = who(g, seat); if (!p) return; spill(g, p); g.crew.splice(g.crew.indexOf(p), 1); g.jobs.filter((j) => j.who === seat).forEach((j, i) => { j.who = g.crew[i % g.crew.length].seat; }); if (g.cat.prey === seat) Object.assign(g.cat, { prey: g.crew[0].seat, knows: false }); g.events.push({ type: 'gone', name: p.name }); }
+let acting = null; // in the big game: whose turn it is to think
+const is = (beast) => (acting || M.STORY.beast) === beast;
+export function gone(g, seat) { const p = who(g, seat); if (!p) return; spill(g, p); g.crew.splice(g.crew.indexOf(p), 1); if (g.rules) { g.rules.gone(g, p); return; } g.jobs.filter((j) => j.who === seat).forEach((j, i) => { j.who = g.crew[i % g.crew.length].seat; }); if (g.cat.prey === seat) Object.assign(g.cat, { prey: g.crew[0].seat, knows: false }); g.events.push({ type: 'gone', name: p.name }); }
 function spill(g, p) { const o = p.hide ? { x: p.hide.outX, z: p.hide.outZ } : p; bag(g, p).forEach((l, i) => { const a = { x: o.x + Math.cos(i * 1.7) * 0.4, z: o.z + Math.sin(i * 1.7) * 0.4 }; M.collide(a, 0.2); Object.assign(l, { at: 'here', x: a.x, z: a.z, y: M.ground(a.x, a.z) }); }); }
 
 const fuseRoom = () => M.roomName(M.FUSE);
 export const tapesLeft = (g) => g.tapes.filter((t) => !t.got).length;
 export function objective(g) {
+  if (g.rules) return g.rules.objective(g);
   if (g.over === 'out') return '';
   const y = g.you, mine = (id) => !g.coop || job(g, id).who === y.seat, them = (id) => who(g, job(g, id).who)?.name;
   if (!g.power) return !g.read.has(0) ? 'Read the letter on the front desk' : mine('power') ? `Turn on the fuse box in the ${fuseRoom()}` : `${them('power')} turns the power on. Start tagging`;
@@ -74,6 +77,7 @@ export const inView = (g, x, z, edge) => active(g).some((p) => sight(p, x, z, ed
 
 // What pressing E would do
 export function target(g) {
+  if (g.rules) return g.rules.target(g);
   const y = g.you, only = (id) => (g.coop && job(g, id).who !== y.seat ? who(g, job(g, id).who)?.name : null);
   if (y.down || y.out) return null;
   if (y.cams) return { kind: 'leave', label: 'Leave the cameras' };
@@ -82,7 +86,7 @@ export function target(g) {
   const add = (o, kind, label, extra = {}, reach = REACH) => {
     const dx = o.x - y.x, dz = o.z - y.z, d = Math.hypot(dx, dz) || 1e-6;
     const facing = (-Math.sin(y.yaw) * dx - Math.cos(y.yaw) * dz) / d;
-    if (d < reach && (facing > 0.72 || d < 0.5)) list.push({ kind, label, score: d - facing * 2, ...extra });
+    if (d < reach && (facing > 0.72 || d < 0.5) && M.reach(y.x, y.z, o)) list.push({ kind, label, score: d - facing * 2, ...extra });
   };
   for (const t of g.tapes) if (!t.got) { const o = only('tapes'); add(t, o ? 'nope' : 'tape', o ? `Only ${o} can take the tapes. Tell them` : 'Take the tape', { i: g.tapes.indexOf(t) }); }
   const space = room(g, y), mine = bag(g, y).length;
@@ -99,7 +103,7 @@ export function target(g) {
 
 export function use(g) {
   const t = target(g), y = g.you;
-  if (!t || g.over) return null;
+  if (!t || g.over) return null; if (g.rules?.use(g, t)) return t.kind;
   const say = (type, data = {}) => g.events.push({ type, ...data });
   if (t.kind === 'leave') { y.cams = false; say('camsOff'); }
   else if (t.kind === 'unhide') { y.x = y.hide.outX; y.z = y.hide.outZ; M.collide(y, 0.3); y.hide = null; say('door'); }
@@ -113,11 +117,12 @@ export function use(g) {
   return t.kind;
 }
 // Getting in while it can see you does not work
-export function hid(g, p) { const c = g.cat; if (c.prey === p.seat) c.knows = ['chase', 'burst', 'cower'].includes(c.mode) && c.blind < 0.6; if (is('hush')) hear(g, p.x, p.z); }
+export function hid(g, p) { for (const c of g.cats || [g.cat]) { acting = c.beast; g.cat = c; noticed(g, p); } acting = null; }
+function noticed(g, p) { const c = g.cat; if (c.prey === p.seat) c.knows = ['chase', 'burst', 'cower'].includes(c.mode) && c.blind < 0.6; if (is('hush')) hear(g, p.x, p.z); }
 
 // Something that changes the building for everybody. Runs on the host, who checks that it is possible.
 export function act(g, seat, kind, i) {
-  const p = who(g, seat), c = g.cat, say = (type, data = {}) => g.events.push({ type, who: seat, ...data }); if (!p || p.down || p.out || g.over) return;
+  const p = who(g, seat), c = g.cat, say = (type, data = {}) => g.events.push({ type, who: seat, ...data }); if (!p || p.down || p.out || g.over) return; if (g.rules && kind !== 'cell') { g.rules.act(g, p, kind, i); return; }
   const near = (o) => o && dist(o, p) < 3.2, may = (id) => !g.coop || job(g, id).who === seat;
   if (kind === 'tape' && near(g.tapes[i]) && !g.tapes[i].got && may('tapes')) { const t = g.tapes[i]; t.got = true; job(g, 'tapes').n++; say('tape', { line: t.line, left: tapesLeft(g) }); }
   else if (kind === 'take' && near(g.loot[i]) && g.loot[i].at === 'here' && room(g, p) > 0) { g.loot[i].at = seat; say('take', { i }); if (is('hush')) din(g, p); }
@@ -137,9 +142,9 @@ export function act(g, seat, kind, i) {
 function finishJob(g, j) { if (j.done) return; j.done = true; g.events.push({ type: 'job', who: j.who, id: j.id }); }
 
 export function step(g, dt, input) {
-  if (g.over) return;
+  if (g.over) return; g.rules?.tick(g, dt, input);
   if (input && !g.you.down && !g.you.out) walkYou(g, dt, input); else g.you.noise = 0;
-  if (g.host) run(g, dt);
+  if (g.host) (g.rules?.run || run)(g, dt);
 }
 function run(g, dt) {
   g.time += dt;
@@ -171,16 +176,16 @@ function walkYou(g, dt, input) {
   const y = g.you;
   y.noise = 0; y.slow = Math.max(0, y.slow - dt); drain(g, y, dt);
   if (y.hide || y.cams) { y.breath = Math.min(1, y.breath + dt / 5); return; }
-  y.crouch = !!input.crouch;
+  y.crouch = !!input.crouch && !y.beast; const [walk, fast] = y.beast ? g.rules.pace(g, y) : [2.6, 4.75];
   let f = input.forward || 0, s = input.side || 0;
   const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; }
   const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired;
-  if (run) { y.breath -= dt / 6.5; if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
+  if (run && !y.beast) { y.breath -= dt / 6.5; if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
   else { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
-  const v = (y.crouch ? 1.35 : run ? 4.75 : 2.6) * (y.slow ? 0.35 : 1);
+  const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1);
   const sin = Math.sin(y.yaw), cos = Math.cos(y.yaw), ox = y.x, oz = y.z;
   y.x += (-sin * f + cos * s) * v * dt; y.z += (-cos * f - sin * s) * v * dt;
-  M.collide(y, 0.3);
+  M.collide(y, 0.3); if (y.beast) y.z = Math.max(y.z, 2.4); // the way out is not for them
   const moved = Math.hypot(y.x - ox, y.z - oz); M.hop(y);
   if (moved > 0.2 * v * dt && n > 0.1) {
     y.noise = y.crouch ? 0 : run ? 10 : 4;
@@ -193,6 +198,7 @@ function walkYou(g, dt, input) {
 // Your torch: half empty it gets dimmer, empty it goes out. Switched off, old batteries recover a little, so nobody is ever stuck in the dark for good
 export const glow = (p) => Math.min(1, 0.3 + p.battery * 1.6);
 function drain(g, y, dt) {
+  if (y.beast) return;
   if (!y.torch) y.battery = Math.max(y.battery, Math.min(0.2, y.battery + dt / 150)); else if (!y.hide && !y.cams && (y.battery -= dt / BATTERY) <= 0) { y.battery = 0; y.torch = false; g.events.push({ type: 'flat' }); }
 }
 
@@ -263,6 +269,7 @@ function follow(c, dt, speed, tx, tz) {
   return !c.path.length && Math.hypot(tx - c.x, tz - c.z) < 1;
 }
 
+export function moveBeast(g, c, dt) { acting = c.beast; g.cat = c; moveCat(g, dt); acting = null; }
 function moveCat(g, dt) {
   const c = g.cat, up = active(g).sort((a, b) => dist(c, a) - dist(c, b)); if (!up.length) return;
   c.t += dt; c.speed = 0; c.grace = Math.max(0, (c.grace || 0) - dt);
@@ -376,9 +383,9 @@ const far = () => ({ ...M.FAR, mode: 'roam', t: 0, path: null, goal: null, fake:
 // Caught by the Doctor: he leaves, and comes back in a minute if it is still dark
 function kill(g, how, p) {
   const doc = how === 'doctor'; if (doc) Object.assign(g.doc, { on: false, path: null }), g.dark = DARK_TIME - 60; else drop(g);
-  g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat });
+  g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat, beast: g.cat.beast });
   if (!g.coop) { g.over = 'dead'; return; }
-  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false });
+  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false }); if (g.rules) { g.rules.fallen(g, p); return; }
   if (g.opening) { g.cat.mode = 'search'; g.cat.seen = { x: g.cat.x, z: g.cat.z }; if (!active(g).length && !g.leave) { g.opening = false; g.shutter = 0; M.world.exitOpen = false; g.cat.mode = 'roam'; job(g, 'tapes').done = false; g.events.push({ type: 'shut' }); } }
 }
 

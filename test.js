@@ -14,7 +14,7 @@ const { seeded } = G;
 const face = (y, o) => { y.yaw = Math.atan2(-(o.x - y.x), -(o.z - y.z)); };
 
 // `node test.js shop` checks one building
-for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(M.MAPS)) { M.load(id); console.log(`--- ${id}`); building(); }
+for (const id of process.argv[2] ? [process.argv[2]] : Object.keys(M.MAPS).filter((id) => !M.MAPS[id].crowd)) { M.load(id); console.log(`--- ${id}`); building(); }
 M.load('works');
 function building() {
 // Every model exists

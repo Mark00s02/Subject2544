@@ -2,6 +2,7 @@
 // An upper floor is a second area of the same grid, UP cells further down, joined by a staircase that exists in both.
 import { STORIES } from './stories.js';
 import { SIZE } from './sizes.js';
+import { town } from './town.js';
 
 export const RISE = 3.4, UP = 40;
 // ---------- 1: the toy works. The other two borrow some of its rooms ----------
@@ -147,7 +148,7 @@ function plan(id, name, about) {
     const { at, high, way } = b.ROOMS[key], [X, Z] = at, R = at[2] + 1, D = at[3] + 1, add = (q) => b.PROPS.push(q);
     const by = (side) => (m, t, y = 0, s = 1) => { const back = -SIZE[m][2] * s + 0.04; add(p(m, side === 'w' ? X + back : side === 'e' ? R - back : X + t, side === 'n' ? Z + back : side === 's' ? D - back : Z + t, R90[side], y, s)); };
     return { n: by('n'), s: by('s'), w: by('w'), e: by('e'), m: (m, u, v, turn = 0, y = 0, s = 1) => add(p(m, X + u, Z + v, turn, y, s)), wide: R - X, deep: D - Z,
-      lamp: (u, v, kind = 'm', power = 1) => b.LAMPS.push({ x: X + u, z: Z + v, y: high - 0.1, kind, power }), red: (u, v) => b.LAMPS.push({ x: X + u, z: Z + v, y: Math.min(2.7, high - 0.4), kind: 'e', power: 0.55 }),
+      lamp: (u, v, kind = 'm', power = 1) => b.LAMPS.push({ x: X + u, z: Z + v, y: b.ROOMS[key].light?.[2] === 0 ? 3.45 : high - 0.1, kind, power }), red: (u, v) => b.LAMPS.push({ x: X + u, z: Z + v, y: Math.min(2.7, high - 0.4), kind: 'e', power: 0.55 }),
       tape: (u, v, y) => b.TAPE_SPOTS.push({ room: key, x: X + u, z: Z + v, y }), loot: (...l) => l.forEach(([u, v, y]) => b.SPOTS.push([X + u, Z + v, y || 0])), dummy: (u, v) => b.DUMMIES.push([X + u, Z + v]),
       fake: (m, u, v, turn, s) => b.FAKES.push({ id: m, x: X + u, z: Z + v, turn, ...(s ? { s } : {}) }), cam: (u, v, to) => b.CAMS.push({ x: X + u, z: Z + v, y: high - 0.3, to: [X + to[0], 0.4, Z + to[1]] }), note: (u, v, y, turn, title, text) => b.NOTES.push({ x: X + u, z: Z + v, y, turn, title, text }),
       pic: (side, t, i, w = 0.85) => b.PICS.push([side === 'w' ? X + 0.04 : side === 'e' ? R - 0.04 : X + t, side === 'n' ? Z + 0.04 : side === 's' ? D - 0.04 : Z + t, R90[side], i, w]), clock: (side, t) => b.CLOCKS.push({ x: side === 'w' ? X + 0.03 : side === 'e' ? R - 0.03 : X + t, z: side === 'n' ? Z + 0.03 : side === 's' ? D - 0.03 : Z + t, turn: R90[side], y: 2.4 }),
@@ -353,4 +354,5 @@ function home() {
     [2, 21 + u, 3, 21 + u, 'stairUp'], [12, 28 + u, 12, 29 + u, 'class'], [19, 21 + u, 20, 21 + u, 'ward'], [26, 16 + u, 27, 17 + u, 'dorm'], [32, 21 + u, 33, 21 + u, 'dorm'], [11, 21 + u, 12, 21 + u, 'study'], [19, 24 + u, 20, 24 + u, 'wash'], [15, 28 + u, 15, 29 + u, 'wash'], [30, 24 + u, 31, 24 + u, 'playroom'], [25, 28 + u, 25, 29 + u, 'playroom']);
   b.FUSE = { x: 38.6, z: 5, y: 1.5 }; return b.done('Boiler Room, off the back corridor');
 }
-export const MAPS = Object.fromEntries([works(), shop(), home()].map((b) => [b.id, b]));
+const wrenfield = town({ plan, dress, p }); wrenfield.STORY = STORIES.town;
+export const MAPS = Object.fromEntries([works(), shop(), home(), wrenfield].map((b) => [b.id, b]));

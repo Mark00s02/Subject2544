@@ -30,7 +30,7 @@ select { padding: 5px 8px; border: 2px solid #38140c; background: #f0dfae; color
 #door, #room { display: grid; gap: 12px; justify-items: start; } #door label { display: grid; gap: 4px; font-weight: 700; } #door label span { display: flex; gap: 8px; }
 #door input { width: 210px; padding: 7px 10px; border: 2px solid #38140c; background: #fff3; color: #38140c; } #codeIn { width: 120px; text-transform: uppercase; letter-spacing: .12em; }
 #code { font-size: 30px; letter-spacing: .1em; margin: 0 8px 0 4px; } #room button, #back { font-size: 17px; padding: 6px 14px; } #room #start { font-size: 22px; padding: 9px 26px; background: #8e2415; }
-#crewList { columns: 2; width: 100%; } #crewList li { white-space: nowrap; font-size: 19px; font-weight: 700; } #crewList b { display: inline-block; width: 15px; height: 15px; margin-right: 10px; border: 2px solid #38140c; border-radius: 50%; } #crewList .talks b { outline: 3px solid #8e2415; } #note { margin-top: 12px; font-weight: 700; color: #8e2415; overflow-wrap: anywhere; }
+#crewList { columns: 2; width: 100%; } #crewList li { white-space: nowrap; font-size: 19px; font-weight: 700; } #crewList b { display: inline-block; width: 15px; height: 15px; margin-right: 10px; border: 2px solid #38140c; border-radius: 50%; } #crewList .talks b { outline: 3px solid #8e2415; } #menu:has(#crewList.many) h1 { font-size: 34px; } #crewList.many { columns: 3; column-gap: 8px; } #crewList.many li { font-size: 14px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; } #crewList.many b { width: 9px; height: 9px; margin-right: 5px; border-width: 1px; } #note { margin-top: 12px; font-weight: 700; color: #8e2415; overflow-wrap: anywhere; }
 #keys { align-self: end; padding-bottom: 7vh; text-shadow: 0 1px 4px #000; }
 #keys div { display: grid; grid-template-columns: 104px auto; } #keys dt { font-weight: 700; color: #e2ad48; }
 
@@ -73,3 +73,5 @@ ul { list-style: none; padding: 0; }
 @keyframes write { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #tally li, #load::before { animation: none; } }
 @media (max-width: 860px) { #keys { display: none; } }
+@media (max-height: 700px) { .tag { zoom: 0.82; } }
+@media (max-height: 580px) { .tag { zoom: 0.65; } }

@@ -42,18 +42,18 @@ class Quads {
 
 function rooms(scene) {
   const sets = {};
-  const get = (room, part) => (sets[room] ||= { floor: new Quads(), wall: new Quads(), low: new Quads(), ceil: new Quads() })[part];
+  const get = (room, part) => (sets[room] ||= { floor: new Quads(), wall: new Quads(), low: new Quads(), upper: new Quads(), ceil: new Quads() })[part];
   const col = (hex) => new THREE.Color(hex);
-  const look = Object.fromEntries(Object.entries(M.ROOMS).map(([k, r]) => [k, { dado: col(r.dado), top: col(r.top) }]));
+  const look = Object.fromEntries(Object.entries(M.ROOMS).map(([k, r]) => [k, { dado: col(r.dado), top: col(r.top), ground: r.ground && col(r.ground) }]));
   const isOpen = (x, z) => !!M.cell(Math.floor(x), Math.floor(z));
   // floors go dark along the walls
   const floorTone = (x, y, z) => { let k = 1; for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3], [0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) if (!isOpen(x + dx, z + dz)) k -= 0.13; k = Math.max(0.42, k); return [k, k, k]; };
   const flat = { at: (x, y, z) => [x / 2, -z / 2] };
   for (let z = 0; z < M.H; z++) for (let x = 0; x < M.W; x++) {
     const c = M.cell(x, z); if (!c) continue;
-    if (M.ROOMS[c.room].stair && !c.door) { stairCell(c, x, z); continue; }
-    get(c.room, 'floor').add(new V(x, 0, z + 1), new V(1, 0, 0), new V(0, 0, -1), new V(0, 1, 0), 2, 2, flat, floorTone);
-    get(c.room, 'ceil').add(new V(x, c.high, z), new V(1, 0, 0), new V(0, 0, 1), new V(0, -1, 0), 2, 2, flat, (a, b, d) => floorTone(a, b, d).map((k) => k * 0.8));
+    if (M.ROOMS[c.room].stair && !c.door) { stairCell(c, x, z); continue; } const tint = look[c.room].ground, panel = M.ROOMS[c.room].ceilTile;
+    get(c.room, 'floor').add(new V(x, 0, z + 1), new V(1, 0, 0), new V(0, 0, -1), new V(0, 1, 0), 2, 2, flat, tint ? (a, b, d) => { const [k] = floorTone(a, b, d); return [tint.r * k, tint.g * k, tint.b * k]; } : floorTone);
+    get(c.room, 'ceil').add(new V(x, c.high, z), new V(1, 0, 0), new V(0, 0, 1), new V(0, -1, 0), 2, 2, panel ? { at: (a, b, d) => [a / panel, -d / panel] } : flat, (a, b, d) => floorTone(a, b, d).map((k) => k * 0.8));
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const o = M.cell(x + dx, z + dz), from = o ? o.high : 0;
       if (o && o.high >= c.high) continue;
@@ -80,16 +80,17 @@ function rooms(scene) {
   }
   function wallPiece(c, x, z, dx, dz, y0, y1, base = 0, part = 'wall') {
     if (part === 'wall' && M.ROOMS[c.room].low && y0 < base + 1.1) { wallPiece(c, x, z, dx, dz, y0, base + 1.1, base, 'low'); y0 = base + 1.1; } // panelling below the rail
+    if (part === 'wall' && M.ROOMS[c.room].upper && y1 > 3.2) { wallPiece(c, x, z, dx, dz, Math.max(y0, 3.2), y1, base, 'upper'); y1 = 3.2; if (y0 >= y1) return; } // storeys with windows above the street
     const n = new V(-dx, 0, -dz), a = new V(-n.z, 0, n.x).multiplyScalar(-1); // left to right as seen from inside
     const cx = x + 0.5 + dx * 0.5, cz = z + 0.5 + dz * 0.5, o = new V(cx - a.x / 2, y0, cz - a.z / 2);
-    const tile = M.ROOMS[c.room].wall === 'painted_brick' ? 1.5 : 2.4, L = look[c.room], levels = [0, 0.12, 0.5, 1.099, 1.101, 1.7, 2.3, c.high - base - 0.25].map((y) => y + base).filter((y) => y > y0 && y < y1);
+    const tile = part === 'upper' ? 16 : M.ROOMS[c.room].wall === 'painted_brick' ? 1.5 : 2.4, foot = part === 'upper' ? 1.8 : base, L = look[c.room], levels = [0, 0.12, 0.5, 1.099, 1.101, 1.7, 2.3, c.high - base - 0.25].map((y) => y + base).filter((y) => y > y0 && y < y1);
     const rows = [y0, ...levels, y1].map((y) => (y - y0) / (y1 - y0));
-    get(c.room, part).add(o, a, new V(0, y1 - y0, 0), n, 2, rows.length - 1, { rows, at: (px, y, pz) => [(dx ? pz % M.UP : px) / tile, (y - base) / tile] },
+    get(c.room, part).add(o, a, new V(0, y1 - y0, 0), n, 2, rows.length - 1, { rows, at: (px, y, pz) => [(dx ? M.STAIRS ? pz % M.UP : pz : px) / tile, (y - foot) / tile] },
       (px, y) => { const k0 = y > c.high - 0.05 ? 0.62 : 1; y -= base; const k = (y < 0.06 ? 0.45 : y < 0.3 ? 0.75 : 1) * k0, q = part === 'low' || y < 1.1 && !M.ROOMS[c.room].low ? L.dado : L.top; return [q.r * k, q.g * k, q.b * k]; });
   }
   for (const [id, s] of Object.entries(sets)) {
     const r = M.ROOMS[id];
-    for (const m of [s.floor.mesh(surface(r.floor)), s.wall.mesh(surface(r.wall)), ...(r.low ? [s.low.mesh(surface(r.low))] : []), s.ceil.mesh(surface('concrete_floor_worn_001'))]) { m.userData.room = id; scene.add(m); }
+    for (const m of [s.floor.mesh(surface(r.floor)), s.wall.mesh(surface(r.wall)), ...(r.low ? [s.low.mesh(surface(r.low))] : []), ...(r.upper ? [s.upper.mesh(surface(r.upper))] : []), s.ceil.mesh(surface(r.ceil || 'concrete_floor_worn_001'))]) { m.userData.room = id; scene.add(m); }
   }
 }
 
@@ -97,8 +98,8 @@ function rooms(scene) {
 const loader = new GLTFLoader(), out = {};
 // The models of one building. What an earlier one already used is not fetched again
 export async function loadProps(id) {
-  const { PROPS, FAKES } = M.MAPS[id];
-  const ids = [...new Set([...PROPS, ...FAKES].map((p) => p.id).concat(Object.values(M.MAPS[id].ROOMS).flatMap((r) => r.light ? r.light[0] : []), 'vintage_flashlight', 'painted_wooden_chair_01', 'round_wooden_table_01', 'tea_set_01', 'Shelf_01', 'portable_cassette_player', 'security_camera_01', 'wall_clock', 'fire_alarm', 'industrial_wall_lamp', Object.keys(KINDS)))].filter((id) => !out[id]);
+  const { PROPS, FAKES, crowd } = M.MAPS[id];
+  const ids = [...new Set([...PROPS, ...FAKES].map((p) => p.id).concat(Object.values(M.MAPS[id].ROOMS).flatMap((r) => r.light ? r.light[0] : []), 'vintage_flashlight', 'painted_wooden_chair_01', 'wall_clock', 'fire_alarm', 'industrial_wall_lamp', crowd ? [] : ['round_wooden_table_01', 'tea_set_01', 'Shelf_01', 'portable_cassette_player', 'security_camera_01', ...Object.keys(KINDS)]))].filter((id) => !out[id]);
   await Promise.all(ids.map(async (id) => {
     const g = await loader.loadAsync(`assets/props/${id}.glb`); g.scene.updateMatrixWorld(true);
     const parts = []; g.scene.traverse((m) => { if (m.isMesh) parts.push({ geo: m.geometry.clone().applyMatrix4(m.matrixWorld), mat: m.material }); });
@@ -116,7 +117,7 @@ const place = (q) => new THREE.Matrix4().compose(new V(q.x, q.y || 0, q.z), new 
 
 function furniture(scene, props, glow) {
   const wall = (l) => [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([x, z]) => !M.roomAt(l.x + x * 0.3, l.z + z * 0.3)) || [0, -1]; // over a doorway: the wall to the north
-  const lamp = (l) => { const at = M.ROOMS[M.roomAt(l.x, l.z)]; if (l.kind !== 'e' && at.light) return { id: at.light[0], s: at.light[1], x: l.x, z: l.z, y: at.high, glow: l.kind }; if (l.kind !== 'e') return { id: 'tube', x: l.x, z: l.z, y: l.y + 0.05, glow: l.kind }; const [dx, dz] = wall(l); return { id: 'industrial_wall_lamp', x: dx ? Math.round(l.x) : l.x, z: dz ? Math.round(l.z) : l.z, y: l.y, turn: Math.atan2(-dx, -dz) * 180 / Math.PI, glow: 'e' }; };
+  const lamp = (l) => { const at = M.ROOMS[M.roomAt(l.x, l.z)]; if (l.kind !== 'e' && at.light) return { id: at.light[0], s: at.light[1], x: l.x, z: l.z, y: at.light[2] ?? at.high, glow: l.kind }; if (l.kind !== 'e') return { id: 'tube', x: l.x, z: l.z, y: l.y + 0.05, glow: l.kind }; const [dx, dz] = wall(l); return { id: 'industrial_wall_lamp', x: dx ? Math.round(l.x) : l.x, z: dz ? Math.round(l.z) : l.z, y: l.y, turn: Math.atan2(-dx, -dz) * 180 / Math.PI, glow: 'e' }; };
   const extra = [
     ...M.CLOCKS.map((c) => ({ id: 'wall_clock', s: 1.2, ...c })), ...M.ALARMS.map((a) => ({ id: 'fire_alarm', y: 1.5, ...a })),
     ...M.LAMPS.map(lamp),
@@ -191,10 +192,10 @@ export function build(world, props) {
   }
 
   // front doors, chained
-  const fx = M.START.x;
+  const fx = M.START.x; if (M.CROWD) { W.haze = new THREE.Group(); W.chain = new THREE.Group(); W.doors = [W.haze, W.chain]; } else {
   W.doors = [-1, 1].map((k) => { const h = new THREE.Group(); h.position.set(fx + k * 1.501, 0, 35.96); for (const n of [0.375, 1.125]) { const d = fit('door', fx, 1.4, 35.5, 0, { ...worn, color: '#a8604a' }); d.position.set(-k * n, 0, 0); h.add(d); } scene.add(h); return h; });
   W.haze = fog(3, 2.5, 0.35, 0.75); W.haze.position.set(fx, 1.25, 35.99); W.haze.rotation.y = Math.PI; W.haze.visible = false; scene.add(W.haze);
-  W.chain = new THREE.Group(); W.chain.add(fit('chain', fx, 1.27, 35.87, Math.PI, steel), fit('chain', fx, 1.12, 35.86, Math.PI, steel), fit('padlock', fx, 0.94, 35.85, Math.PI, steel)); scene.add(W.chain);
+  W.chain = new THREE.Group(); W.chain.add(fit('chain', fx, 1.27, 35.87, Math.PI, steel), fit('chain', fx, 1.12, 35.86, Math.PI, steel), fit('padlock', fx, 0.94, 35.85, Math.PI, steel)); scene.add(W.chain); }
 
   // roller shutter: the sheet runs behind the wall above the opening
   for (const p of [...props.sheet, ...props.rails]) p.mat.color.set('#8f8373');
@@ -210,12 +211,15 @@ export function build(world, props) {
   W.led = new THREE.Mesh(props.led[0].geo, new THREE.MeshBasicMaterial({ map: props.led[0].mat.map })); W.led.position.set(M.INTERCOM.x + 0.004, M.INTERCOM.y, M.INTERCOM.z); W.led.rotation.y = -Math.PI / 2; scene.add(W.led);
 
   // the pen
+  W.pen = []; if (M.GLASS) {
   const gm = new THREE.MeshStandardMaterial({ color: '#24312e', transparent: true, opacity: 0.2, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, depthWrite: false });
   const G = M.GLASS, pane = (w, x, z, turn) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 2.7), gm); m.position.set(x, 1.5, z); m.rotation.y = turn; m.renderOrder = 3; scene.add(m); return m; };
   pane(G.z1 - G.z0, G.x, (G.z0 + G.z1) / 2, Math.PI / 2); W.pen = [pane(G.x - G.x0, (G.x + G.x0) / 2, G.z1, 0)];
   const bar = std({ color: '#5d6660', map: tex('rusty_metal_sheet', 'd'), normalMap: tex('rusty_metal_sheet', 'n'), roughness: 0.5, metalness: 0.4 }, G.x - 0.5, 1.5, 6);
   for (const z of [G.z0 + 0.04, (G.z0 + G.z1) / 2, G.z1]) box(0.09, 3.2, 0.09, G.x, 1.6, z, bar);
-  box(0.09, 0.16, G.z1 - G.z0, G.x, 0.08, (G.z0 + G.z1) / 2, bar); box(G.x - G.x0, 0.09, 0.09, (G.x + G.x0) / 2, 2.9, G.z1, bar); for (const x of [G.x0 + 0.05, G.x0 + 2.75]) W.pen.push(box(0.07, 2.9, 0.07, x, 1.45, G.z1, bar));
+  box(0.09, 0.16, G.z1 - G.z0, G.x, 0.08, (G.z0 + G.z1) / 2, bar); box(G.x - G.x0, 0.09, 0.09, (G.x + G.x0) / 2, 2.9, G.z1, bar); for (const x of [G.x0 + 0.05, G.x0 + 2.75]) W.pen.push(box(0.07, 2.9, 0.07, x, 1.45, G.z1, bar)); }
+  // the breakers of the big game: a light on each, red until it is on
+  W.breakers = (M.BOXES || []).map((b) => { const m = new THREE.Mesh(props.led[0].geo, new THREE.MeshBasicMaterial({ map: props.led[0].mat.map, fog: false })), a = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([x, z]) => !M.roomAt(b.x - x * 0.5, b.z - z * 0.5)) || [0, 1]; m.scale.setScalar(2.2); m.position.set(b.x + a[0] * 0.12, b.y + 0.52, b.z + a[1] * 0.12); m.rotation.y = Math.atan2(a[0], a[1]); scene.add(m); return m; });
 
   // pictures. x, z, turn, which, width
   const P = art.posters(), ratio = [1, 587 / 468, 574 / 432, 1178 / 948];
@@ -258,7 +262,7 @@ export function build(world, props) {
       const t = (now * 0.001 + seed) % 3.6, a = t < 0.5 ? Math.sin(t / 0.5 * Math.PI) : 0; star.visible = a > 0 && d < 9; star.scale.setScalar(0.05 + a * (0.1 + d * 0.012)); star.material.opacity = a * 0.7; star.material.rotation = t * 0.8;
     } };
   };
-  { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.22), std({ map: art.sign('Sale crate'), roughness: 0.7 }, M.CRATE.x, 1.5, 2.3)); s.position.set(M.CRATE.x - 0.22, 1.5, 2.03); scene.add(s); }
+  if (M.CRATE) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.22), std({ map: art.sign('Sale crate'), roughness: 0.7 }, M.CRATE.x, 1.5, 2.3)); s.position.set(M.CRATE.x - 0.22, 1.5, 2.03); scene.add(s); }
   // everything else fixed belongs to the room it is in
   const by = {}; for (const m of scene.children) { if (!m.isMesh) continue; const r = m.userData.room || (m.isInstancedMesh ? null : M.roomAt(m.position.x, m.position.z)); if (r) (by[r] ||= []).push(m); }
   for (const p of W.pen) by.lab.splice(by.lab.indexOf(p), 1);
@@ -276,7 +280,7 @@ export function build(world, props) {
   for (const f of [...M.FAKES, { id: 'painted_wooden_chair_01' }]) if (!W.fakes[f.id]) { const g = new THREE.Group(); for (const p of props[f.id]) { const m = new THREE.Mesh(p.geo, lit(p.mat.clone(), W.fakeBake)); m.castShadow = m.receiveShadow = true; g.add(m); } g.visible = false; scene.add(g); W.fakes[f.id] = g; }
 
   // your kitchen, far away from the building
-  W.home = new THREE.Group(); W.home.position.set(HOME.x, 0, HOME.z); W.home.visible = false; scene.add(W.home);
+  W.home = new THREE.Group(); W.home.position.set(HOME.x, 0, HOME.z); W.home.visible = false; scene.add(W.home); if (M.CROWD) return W;
   const put = (id, x, z, turn, y = 0, s = 1) => { for (const p of props[id]) { const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = m.receiveShadow = true; m.applyMatrix4(place({ x, z, turn, y, s })); W.home.add(m); } };
   const side = (geo, name, color, x, y, z, turn, rx) => { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex(name, 'd'), color, roughness: 0.9 })); const u = geo.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * 2.5, u.getY(i) * 1.5); m.position.set(x, y, z); m.rotation.set(rx, turn, 0); m.receiveShadow = true; W.home.add(m); };
   side(new THREE.PlaneGeometry(6, 6), 'wood_floor_worn', '#9a7a60', 0, 0, 0, 0, -Math.PI / 2); side(new THREE.PlaneGeometry(6, 3), 'decrepit_wallpaper', '#b9c0a0', 0, 1.5, -2.2, 0, 0); side(new THREE.PlaneGeometry(6, 3), 'decrepit_wallpaper', '#b9c0a0', -2.2, 1.5, 0, Math.PI / 2, 0);

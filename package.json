@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node test.js"
+    "test": "node test.js && node test-crowd.js"
   },
   "dependencies": {
     "peerjs": "^1.5.5",

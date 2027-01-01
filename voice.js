@@ -16,10 +16,11 @@ function outlet() { // what the others receive: silent until the microphone is t
 export function attach(p) { hangUp(); peer = p; p.on('call', (c) => { waiting.push(c); roster(crew, seat); }); }
 let crew = [], seat = 0;
 // Call everybody with a lower seat, answer everybody else. Strangers are not answered.
-export function roster(players, mySeat) {
+// Big games: only people near you, and everybody calls just a few, or thirty connections would be too many
+export function roster(players, mySeat, calls = players) {
   crew = players; seat = mySeat; if (!peer || !A.context()) return;
   for (const [id, l] of links) if (!players.some((p) => p.id === id)) { drop(id, l); }
-  for (const p of players) if (p.seat < mySeat && !links.has(p.id)) hold(p, peer.call(p.id, outlet().stream));
+  for (const p of calls) if (p.seat < mySeat && !links.has(p.id)) hold(p, peer.call(p.id, outlet().stream));
   for (const c of waiting.splice(0)) { const p = players.find((q) => q.id === c.peer && q.seat > mySeat); if (!p) { waiting.push(c); continue; } if (links.has(p.id)) drop(p.id, links.get(p.id)); c.answer(outlet().stream); hold(p, c); }
   if (waiting.length > 8) waiting.shift().close();
 }
@@ -54,4 +55,5 @@ export function update(g, ear) {
     const at = g && p && p !== ear ? [p.x, 1.6 + (level(p.z) - level(ear.z)) * RISE, over(p.z, ear.z)] : [ctx.listener.positionX?.value || 0, 1.6, (ctx.listener.positionZ?.value || 0) - 0.01]; if (l.pan.positionX) [l.pan.positionX.value, l.pan.positionY.value, l.pan.positionZ.value] = at; else l.pan.setPosition(...at);
   }
 }
+export const linked = (id) => links.has(id);
 export const heard = () => [...links.values()].map((l) => ({ seat: l.seat, volume: l.volume, level: voice.level[l.seat], ready: !!l.pan })); // for the tests

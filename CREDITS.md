@@ -1,7 +1,25 @@
 # Credits
 
-Everything below is free to use. CC0 means public domain, no credit required, given here anyway.
+Everything below is free to use. CC0 means public domain, no credit required, given here anyway. The models marked CC BY 4.0 are free too, but these credits have to stay.
 
+- **Playground, arcade and street models in Little Wrenfield,** from Sketchfab through the open [Objaverse](https://objaverse.allenai.org) collection, all [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changed for the game: split into parts, fewer triangles, smaller textures; the ivy on the phone booth was removed
+  - [Abandoned Playground](https://sketchfab.com/3d-models/fee40d7bf3e24de5b694d7aa3486066a) by sergeilihandristov
+  - [Abandoned Carousel](https://sketchfab.com/3d-models/f472e10e4ed54bd5a0871da3ec753fcc) by sergeilihandristov
+  - [Abandoned children's slide](https://sketchfab.com/3d-models/11de2b21ec264c0a814ac024c45ab425) by sergeilihandristov
+  - [Slide PlayGround](https://sketchfab.com/3d-models/e59c8559ba42463881732790dcbfbb3c) by vaedskalw
+  - [Wooden Playground Horse](https://sketchfab.com/3d-models/aa1c440f48a44e558dcc9097b35a6a6d) by Batuhan13
+  - [Seesaw - 445](https://sketchfab.com/3d-models/a4c2c68115a64c158f61b3456cee2b0f) by amt16
+  - [Rocket ship kiddie ride](https://sketchfab.com/3d-models/1e2cc6a66e354a868b10c52d11fc15fd) by BobbyNofoot
+  - [Old Arcade Cabinets](https://sketchfab.com/3d-models/fc863ca4e3f94b4c8729f091e36238cf) by Hrvoje Wächter
+  - [Claw Machine](https://sketchfab.com/3d-models/1bb221027d914639907eb6ea7f1551af) by Victoria Reinhold
+  - [Fortune Teller](https://sketchfab.com/3d-models/2b875c75e4ee429cbf3b0ba9e39188ca) by Duznot
+  - [Bouncy Castle](https://sketchfab.com/3d-models/76abc72492b24566a6e802eb1a372975) by jone1853
+  - [Post Apocalyptic Phone Booth](https://sketchfab.com/3d-models/825cbc3f3b4c4862820e1e20c7113eba) by denis_cliofas
+  - [Traffic Cones](https://sketchfab.com/3d-models/e03b1d2dfdc0416bb8324d15573ea60c) by NotAnotherApocalypticCo.
+  - [Street and City Props Dumpster Traffic Light](https://sketchfab.com/3d-models/27a6775c51e44bfda8e1ac8725eb3e9e) by Spookyghostboo
+  - [German Post Box](https://sketchfab.com/3d-models/22599c98c2834dafaadcae21e048ebc9) by Eydeet
+  - [Rusty Soviet Slide](https://sketchfab.com/3d-models/ed352ad8725a47c79c786ddc398936ed) by shtran
+- **Other street furniture and the town's asphalt, paving and brick:** Poly Haven, CC0. **House fronts, office ceiling and the wallpaper of the Yellow Rooms:** [ambientCG](https://ambientcg.com), CC0
 - **Furniture, toys and surfaces:** [Poly Haven](https://polyhaven.com), CC0
 - **Copycat (the monster),** put together from these, all CC0:
   - body and animations: [Giant Mutant](https://opengameart.org/content/giant-mutant), OpenGameArt
