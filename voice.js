@@ -1,6 +1,6 @@
 // Talking. Everyone is connected to everyone (WebRTC, through the same introduction as net.js). Inside the building a voice
 // comes from where that person stands: quiet from far away, dull through a wall, gone beyond EAR metres. Or, if the host
-// picked that, everybody hears everybody, wherever they are.
+// picked that, everybody hears everybody, wherever they are. Somebody who holds the broadcast key (`radio`) is heard by all.
 import * as A from './audio.js';
 import { sees, over, level, RISE } from './map.js';
 import { net } from './net.js';
@@ -46,13 +46,13 @@ export function micOff() { if (mic) { mic.src.disconnect(); for (const t of mic.
 const buf = new Uint8Array(512), loud = (m) => { m.getByteTimeDomainData(buf); let s = 0; for (const v of buf) s += (v - 128) ** 2; return Math.min(1, Math.sqrt(s / 512) / 14); };
 // g: the running game or null in the crew room, where everybody hears everybody. ear: whose ears.
 export function update(g, ear) {
-  const ctx = A.context(); if (!ctx || !peer) return; const t = ctx.currentTime, all = net.talk === 'all', me = g?.you, live = voice.on && !voice.muted && !(!all && me && (me.down || me.out)); if (all) g = null;
+  const ctx = A.context(); if (!ctx || !peer) return; const t = ctx.currentTime, all = net.talk === 'all', me = g?.you, live = voice.on && (!voice.muted || me?.radio) && !(!all && me && (me.down || me.out)); if (all) g = null;
   if (out) { out.gain.gain.setTargetAtTime(live ? 1 : 0, t, 0.03); voice.level[seat] = loud(own); }
   for (const l of links.values()) {
     if (!l.pan) continue; voice.level[l.seat] = loud(l.meter); let v = 1, clear = true; const p = g?.crew.find((q) => q.seat === l.seat);
-    if (g) { if (!p || p.down || p.out) v = 0; else { const d = Math.hypot(p.x - ear.x, over(p.z, ear.z) - ear.z, level(p.z) === level(ear.z) ? 0 : 6); clear = sees(p.x, p.z, ear.x, ear.z); v = Math.max(0, 1 - Math.max(0, d - 2) / (EAR - 2)) ** 1.6 * (clear ? 1 : 0.7); } }
+    if (g) { if (!p || p.down || p.out) v = 0; else if (!p.radio) { const d = Math.hypot(p.x - ear.x, over(p.z, ear.z) - ear.z, level(p.z) === level(ear.z) ? 0 : 6); clear = sees(p.x, p.z, ear.x, ear.z); v = Math.max(0, 1 - Math.max(0, d - 2) / (EAR - 2)) ** 1.6 * (clear ? 1 : 0.7); } }
     l.gain.gain.setTargetAtTime(v * 1.4, t, 0.08); l.low.frequency.setTargetAtTime(clear ? 16000 : 650, t, 0.1); l.volume = v;
-    const at = g && p && p !== ear ? [p.x, 1.6 + (level(p.z) - level(ear.z)) * RISE, over(p.z, ear.z)] : [ctx.listener.positionX?.value || 0, 1.6, (ctx.listener.positionZ?.value || 0) - 0.01]; if (l.pan.positionX) [l.pan.positionX.value, l.pan.positionY.value, l.pan.positionZ.value] = at; else l.pan.setPosition(...at);
+    const at = g && p && p !== ear && !p.radio ? [p.x, 1.6 + (level(p.z) - level(ear.z)) * RISE, over(p.z, ear.z)] : [ctx.listener.positionX?.value || 0, 1.6, (ctx.listener.positionZ?.value || 0) - 0.01]; if (l.pan.positionX) [l.pan.positionX.value, l.pan.positionY.value, l.pan.positionZ.value] = at; else l.pan.setPosition(...at);
   }
 }
 export const linked = (id) => links.has(id);

@@ -150,7 +150,7 @@ export async function loadCreatures(scene) {
       name(text) { if (text === named) return; named = text; tag.material.map?.dispose(); tag.material.map = nametag(text, ink); tag.material.needsUpdate = true; },
       act(name, speed) { acts[name].timeScale = speed; if (name === is) return; acts[is].fadeOut(0.2); acts[name].reset().fadeIn(0.2).play(); is = name; }, update: (dt) => mix.update(dt) };
   }, crew = SUITS.map((_, i) => suit(i));
-  const cats = { copycat: cat }, wren = await loadBeast(scene, 'wren');
+  const wren = await loadBeast(scene, 'wren'), cats = { copycat: cat, wren };
   return { cat, cats, wren, dummies, crew, more(n) { while (crew.length < n) crew.push(suit(crew.length)); while (dummies.length < n) dummies.push(doll(dummies.length)); },
     async fetch(kind) { cats[kind] ||= await loadBeast(scene, kind); }, use(kind) { for (const c of Object.values(cats)) c.root.visible = false; this.cat = cats[kind]; },
     other: { mix: om, o: holder, home() { holder.visible = M.STORY.beast === 'copycat'; holder.position.set(M.OTHER.x, 0, M.OTHER.z); holder.rotation.y = -Math.PI / 2; ob.value.set(...lightAt(M.OTHER.x, 1, M.OTHER.z)); } } };

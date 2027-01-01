@@ -42,6 +42,8 @@ export function draw(canvas, g) {
   const w = canvas.clientWidth, h = canvas.clientHeight; if (!w) return; const floors = layout(w, h), now = `${M.id} ${w} ${h}`; if (now !== key) { key = now; base = paper(w, h, floors); canvas.width = w; canvas.height = h; }
   const c = canvas.getContext('2d'); c.clearRect(0, 0, w, h); c.drawImage(base, 0, 0);
   for (const b of g.boxes || []) { const [x, y] = spot(floors, b); c.save(); c.translate(x, y); c.fillStyle = b.done >= 1 ? '#33562a' : RED; mark[b.done >= 1 ? 'crate' : 'fuse'](c, 7); c.restore(); }
+  if (g.opening && M.CROWD) { const [x, y] = spot(floors, { x: M.EXIT.x, z: 3 }); c.fillStyle = c.strokeStyle = '#1f7a35'; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.lineWidth = 3; c.beginPath(); c.arc(x, y, 15, 0, 7); c.stroke(); }
+  if (g.you.beast === 'wren') g.dolls.forEach((d, i) => { if (!d.on) return; const [x, y] = spot(floors, d); c.fillStyle = INK; c.beginPath(); c.arc(x, y, 9, 0, 7); c.fill(); c.fillStyle = '#e6dabb'; c.font = '700 13px Barlow'; c.textAlign = 'center'; c.fillText(i + 1, x, y + 5); });
   for (const p of g.crew) {
     if (p.out || p === g.you || !!p.beast !== !!g.you.beast) continue; const [x, y] = spot(floors, p); c.fillStyle = INK_DARK[p.seat % 5]; c.beginPath(); c.arc(x, y, g.crew.length > 8 ? 4 : 6, 0, 7); c.fill(); if (g.crew.length > 8) continue; c.font = '700 15px Barlow'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#e6dabb'; const t = p.name + (p.down ? ', down' : ''); c.strokeText(t, x, y - 11); c.fillText(t, x, y - 11);
   }
