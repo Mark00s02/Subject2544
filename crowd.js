@@ -129,7 +129,7 @@ function run(g, dt) {
   }
   for (const b of g.boxes) {
     if (b.done >= 1 || !todo(g)) continue; const n = G.active(g).filter((p) => p.work && !p.hide && gap(p, b) < 2.7 && M.reach(p.x, p.z, b)).length; if (!n) continue;
-    b.done = Math.min(1, b.done + dt * Math.min(3, n) ** 0.7 / WORK); if (b.done < 1) continue;
+    b.done += dt * Math.min(3, n) ** 0.7 / WORK; if (b.done > 0.99) b.done = 1; else continue; // the others get it rounded to 0.01: what looks finished to them has to be finished here, or they let go too early
     g.events.push({ type: 'box', name: b.name, left: todo(g) }); if (!todo(g)) { g.opening = true; g.events.push({ type: 'opening' }); }
   }
   if (g.opening && g.shutter < 1) { g.shutter = Math.min(1, g.shutter + dt / G.SHUTTER_TIME); if (g.shutter === 1) { M.world.exitOpen = true; g.leave = GATE; g.events.push({ type: 'open' }); } }
