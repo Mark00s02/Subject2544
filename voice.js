@@ -1,6 +1,6 @@
 // Talking. Everyone is connected to everyone (WebRTC, through the same introduction as net.js). Inside the building a voice
 // comes from where that person stands: quiet from far away, dull through a wall, gone beyond EAR metres. Or, if the host
-// picked that, everybody hears everybody, wherever they are. Somebody who holds the broadcast key (`radio`) is heard by all.
+// picked that, everybody hears everybody, wherever they are. Somebody who holds the broadcast key (`radio`) whispers into a walkie-talkie: all survivors hear it, hunters never do.
 import * as A from './audio.js';
 import { sees, over, level, RISE } from './map.js';
 import { net } from './net.js';
@@ -50,7 +50,7 @@ export function update(g, ear) {
   if (out) { out.gain.gain.setTargetAtTime(live ? 1 : 0, t, 0.03); voice.level[seat] = loud(own); }
   for (const l of links.values()) {
     if (!l.pan) continue; voice.level[l.seat] = loud(l.meter); let v = 1, clear = true; const p = g?.crew.find((q) => q.seat === l.seat);
-    if (g) { if (!p || p.down || p.out) v = 0; else if (!p.radio) { const d = Math.hypot(p.x - ear.x, over(p.z, ear.z) - ear.z, level(p.z) === level(ear.z) ? 0 : 6); clear = sees(p.x, p.z, ear.x, ear.z); v = Math.max(0, 1 - Math.max(0, d - 2) / (EAR - 2)) ** 1.6 * (clear ? 1 : 0.7); } }
+    if (g) { if (!p || p.down || p.out || p.radio && me.beast) v = 0; else if (!p.radio) { const d = Math.hypot(p.x - ear.x, over(p.z, ear.z) - ear.z, level(p.z) === level(ear.z) ? 0 : 6); clear = sees(p.x, p.z, ear.x, ear.z); v = Math.max(0, 1 - Math.max(0, d - 2) / (EAR - 2)) ** 1.6 * (clear ? 1 : 0.7); } }
     l.gain.gain.setTargetAtTime(v * 1.4, t, 0.08); l.low.frequency.setTargetAtTime(clear ? 16000 : 650, t, 0.1); l.volume = v;
     const at = g && p && p !== ear && !p.radio ? [p.x, 1.6 + (level(p.z) - level(ear.z)) * RISE, over(p.z, ear.z)] : [ctx.listener.positionX?.value || 0, 1.6, (ctx.listener.positionZ?.value || 0) - 0.01]; if (l.pan.positionX) [l.pan.positionX.value, l.pan.positionY.value, l.pan.positionZ.value] = at; else l.pan.setPosition(...at);
   }
