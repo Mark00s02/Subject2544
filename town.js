@@ -95,7 +95,7 @@ export function town({ plan, dress, p }) {
   breaker('yellow2', 'e', 4); breaker('yellow', 'n', 11);
   breaker('h3b', 'e', 0.7); breaker('h11b', 'e', 3.3);
 
-  b.take('bay', 3, 0, { name: 'Way Out' });
+  b.take('bay', 3, 0, { name: 'Exit' });
   b.DOORS.push([44, 9, 45, 9, 'bay'], [40, 12, 41, 13, 'play'], [40, 18, 41, 19, 'play'], [10, 21, 11, 22, 'play'], [30, 21, 31, 22, 'play'], [48, 15, 49, 16, 'arcade'], [57, 22, 58, 22, 'arcade'], [48, 10, 49, 11, 'canteen'], [54, 12, 55, 12, 'canteen'], [60, 5, 61, 6, 'dolls'], [63, 11, 64, 12, 'dolls'], [66, 18, 68, 19, 'class'], [73, 22, 74, 22, 'class'], [79, 16, 79, 17, 'ward'], [84, 22, 85, 22, 'ward'],
     [14, 62, 15, 63, 'park'], [33, 62, 34, 63, 'park'], [41, 70, 41, 71, 'park'], [41, 78, 41, 79, 'park'], [48, 67, 48, 68, 'yellow'], [48, 77, 48, 78, 'yellow'], [60, 62, 61, 63, 'yellow'], [76, 62, 77, 63, 'yellow2']);
   Object.assign(b, { W: 92, H: 85, STAIRS: null, GLASS: null, EXIT: { x: 44.5, z: 2, w: 3 }, CRATE: null, INTERCOM: { x: 42.02, z: 5.9, y: 1.45 }, START: { x: 45, z: 44.5, yaw: 0 }, PEN: { x: 84, z: 73.4 }, FAR: { x: 20, z: 79.5 }, CALL: { x: 8, z: 18.6 }, NEST: { x: 84, z: 24.4 }, BOX: { x: 45, z: 20 }, OTHER: { x: 45, z: 30 }, DESK: null, FUSE: null, CAMS: [], DUMMIES: [], TAPE_SPOTS: [] });

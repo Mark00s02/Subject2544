@@ -143,7 +143,7 @@ function finishJob(g, j) { if (j.done) return; j.done = true; g.events.push({ ty
 
 export function step(g, dt, input) {
   if (g.over) return; g.rules?.tick(g, dt, input);
-  if (input && !g.you.down && !g.you.out) walkYou(g, dt, input); else g.you.noise = 0;
+  if (input && !g.you.down && (!g.you.out || g.you.lost)) walkYou(g, dt, input); else g.you.noise = 0;
   if (g.host) (g.rules?.run || run)(g, dt);
 }
 function run(g, dt) {
@@ -176,16 +176,16 @@ function walkYou(g, dt, input) {
   const y = g.you;
   y.noise = 0; y.slow = Math.max(0, y.slow - dt); drain(g, y, dt);
   if (y.hide || y.cams) { y.breath = Math.min(1, y.breath + dt / 5); return; }
-  y.crouch = !!input.crouch && !y.beast; const [walk, fast] = y.beast ? g.rules.pace(g, y) : [2.6, 4.75];
+  const other = y.beast || y.lost; y.crouch = !!input.crouch && !other; const [walk, fast] = other ? g.rules.pace(g, y) : [2.6, 4.75];
   let f = input.forward || 0, s = input.side || 0;
   const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; }
   const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired;
-  if (run && !y.beast) { y.breath -= dt / 6.5; if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
+  if (run && !other) { y.breath -= dt / 6.5; if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
   else { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
   const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1);
   const sin = Math.sin(y.yaw), cos = Math.cos(y.yaw), ox = y.x, oz = y.z;
   y.x += (-sin * f + cos * s) * v * dt; y.z += (-cos * f - sin * s) * v * dt;
-  M.collide(y, 0.3); if (y.beast) y.z = Math.max(y.z, 2.4); // the way out is not for them
+  M.collide(y, 0.3); if (other) y.z = Math.max(y.z, 2.4); // the way out is not for them
   const moved = Math.hypot(y.x - ox, y.z - oz); M.hop(y);
   if (moved > 0.2 * v * dt && n > 0.1) {
     y.noise = y.crouch ? 0 : run ? 10 : 4;
@@ -198,7 +198,7 @@ function walkYou(g, dt, input) {
 // Your torch: half empty it gets dimmer, empty it goes out. Switched off, old batteries recover a little, so nobody is ever stuck in the dark for good
 export const glow = (p) => Math.min(1, 0.3 + p.battery * 1.6);
 function drain(g, y, dt) {
-  if (y.beast) return;
+  if (y.beast || y.lost) return;
   if (!y.torch) y.battery = Math.max(y.battery, Math.min(0.2, y.battery + dt / 150)); else if (!y.hide && !y.cams && (y.battery -= dt / BATTERY) <= 0) { y.battery = 0; y.torch = false; g.events.push({ type: 'flat' }); }
 }
 

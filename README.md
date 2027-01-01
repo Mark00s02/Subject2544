@@ -1,6 +1,6 @@
 # Subject 2544
 
-First-person horror game in the browser, alone, with up to five people, or with up to thirty in the big game. You are the clearance crew of an
+First-person horror game in the browser, alone, with up to five people, or with up to thirty in Lockdown. You are the clearance crew of an
 abandoned building: tag what is worth money, get it into the sale crate, get out. There are three buildings and a town, and each building has
 its own story, its own monster and its own cutscenes.
 
@@ -37,7 +37,7 @@ camera screens and the cabinets. It does not show the tapes or the monster. The 
 
 ## With friends
 
-**Go in with friends**, start a crew, send the link or the code. Everyone gets jobs of their own, each worth a £50 bonus:
+**Co-op**, host a lobby, send the link or the code. Everyone gets jobs of their own, each worth a £50 bonus:
 
 | Job | |
 |---|---|
@@ -52,29 +52,29 @@ the rest have 45 seconds. The microphone is off until you turn it on. Whoever st
 only from people near you, fading with distance, or everybody hears everybody. Music and friends' voices have their own
 volume in the settings. The game runs in the browser of whoever started the crew, so when they leave, it is over.
 
-## The big game, up to 30 people
+## Lockdown, 1 to 30 players
 
-**Big game, up to 30** opens a crew for Little Wrenfield, a whole town under one roof that is only used for this: a high
-street with twelve houses you can walk through, an indoor play hall, an arcade, a café, a toy shop, a schoolroom, a sick bay,
-a car park and the Yellow Rooms, which nobody remembers building. Whoever started the crew picks one of two games, each with
-two or three monsters:
+**Lockdown** in the main menu. Map: Little Wrenfield, a whole town under one roof that is only used for this mode: a high street
+with twelve houses you can walk through, a play hall, an arcade, a café, a toy shop, a schoolroom, a sick bay, a car park and
+the Yellow Rooms.
 
-- **All monsters:** the computer plays Copycat, Conker and Hush, all loose at once. Also works alone.
-- **Players are monsters:** two or three of you, picked at random, are the monsters. With only two people, one is.
+- **Survival:** Copycat, Conker and Hush are AI hunters, two or three at once.
+- **Versus:** two or three random players are the hunters. With two players, one is.
 
-Nine breakers hang around the town. Hold E at one to switch it on; up to three people at once are quicker. Five of them open
-the way out at the north end of Mill Lane, for 90 seconds. Caught three times, and you stay. The monsters are let loose after
-20 seconds, and after 15 minutes it is over. Voices only come from people near you.
+Activate 5 of the 9 breakers (hold E, up to three survivors per breaker) to open the exit at the north end of Mill Lane for 90
+seconds. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity only.
 
-| You are | |
+**Mannequins:** survivors have 3 lives. Out of lives, you turn into a mannequin. You can walk around, but only while no
+survivor has you in view. Hunters looking at you does not stop you. Mannequins cannot escape, talk or use anything.
+
+| Hunter | |
 |---|---|
-| Copycat | E turns you into a piece of furniture. Click or E grabs |
-| Conker | the fastest. A torch in the face stuns you for three seconds |
-| Hush | nearly blind, but every noise lights up, also through walls |
+| Copycat | E: disguise as furniture |
+| Conker | fastest hunter. Torchlight stuns him for 3 seconds |
+| Hush | near blind. Noise reveals survivors through walls |
 
-Monsters see in the dark, can look into cabinets, and have to rest for four seconds after a catch. They cannot use the way out.
-Everybody's game runs through the computer of whoever started the crew: with 30 people pick somebody with a fast computer and
-an upload of at least 5 Mbit/s.
+Hunters see in the dark, grab with a click, search cabinets with E, and have a 4 second cooldown after a catch. The host's
+computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s upload.
 
 | Key | |
 |---|---|
@@ -96,7 +96,7 @@ With friends and your microphone on, Hush comes when you talk near it. The game 
 **Tips:** cabinets only work if it did
 not see you climb in; there are two in the Loading Bay for when the shutter goes up. The dummies move when you look away.
 
-`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays the big game with 30 pretend players.
+`npm test` checks that the map can be finished and lets simple robots play it, alone and in crews, and plays Lockdown with 30 pretend players.
 
-Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of the big game, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
+Files: `maps.js` the three buildings, `town.js` the town, `crowd.js` the rules of Lockdown, `stories.js` their stories and texts, `map.js` walls, doors and ways through them, `floorplan.js` the plan, `game.js` rules, `loot.js` valuables and prices, `net.js` online play, `voice.js` talking, `world.js` building, `light.js` lamp light, `creatures.js` monsters, `scenes.js` cutscenes,
 `main.js` picture, controls and menus. After adding a model, add its measurements to `sizes.js`.

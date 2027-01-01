@@ -8,7 +8,7 @@ const mark = {
   crate: (c, r) => c.fillRect(-r, -r, r * 2, r * 2), fuse: (c, r) => { c.beginPath(); c.moveTo(0, -r * 1.3); c.lineTo(r * 1.2, r); c.lineTo(-r * 1.2, r); c.fill(); }, intercom: (c, r) => { c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill(); },
   screens: (c, r) => { c.beginPath(); c.moveTo(0, -r * 1.4); c.lineTo(r * 1.4, 0); c.lineTo(0, r * 1.4); c.lineTo(-r * 1.4, 0); c.fill(); }, cabinet: (c, r) => { c.lineWidth = Math.max(1.5, r / 3); c.strokeRect(-r, -r * 0.7, r * 2, r * 1.4); },
 };
-const LEGEND_BIG = [['fuse', 'breaker, still off'], ['crate', 'breaker, on'], ['intercom', 'way out'], ['cabinet', 'cabinet to hide in']], LEGEND = [['crate', 'sale crate'], ['fuse', 'fuse box'], ['intercom', 'intercom, at the way out'], ['screens', 'camera screens'], ['cabinet', 'cabinet to hide in']];
+const LEGEND_BIG = [['fuse', 'breaker off'], ['crate', 'breaker on'], ['intercom', 'exit'], ['cabinet', 'hiding spot']], LEGEND = [['crate', 'sale crate'], ['fuse', 'fuse box'], ['intercom', 'intercom, at the way out'], ['screens', 'camera screens'], ['cabinet', 'cabinet to hide in']];
 
 // Where each floor goes on the page
 function layout(w, h) {
@@ -29,7 +29,7 @@ function paper(w, h, floors) {
   for (const [id, r] of Object.entries(M.ROOMS)) {
     const [a, b, k] = spot(floors, { x: r.at[0] + ({ bay: -0.5, security: -0.9 }[id] || 0), z: r.at[1] }), w = (r.at[2] - r.at[0] + 1) * k, h = (r.at[3] - r.at[1] + 1) * k;
     if (r.stair) { g.strokeStyle = INK; g.lineWidth = 1; for (let i = 0; i <= 8; i++) for (const e of [0, 3]) { g.beginPath(); g.moveTo(a + e * k, b + (2 + i / 2) * k); g.lineTo(a + (e + 2) * k, b + (2 + i / 2) * k); g.stroke(); } } if (r.way) continue;
-    if (/back room/.test(r.name) || id === 'yellow2') continue; let px = Math.max(17, Math.min(27, k * 1.9)); const lines = [r.name]; const set = () => { g.font = `${px}px Reenie`; return Math.max(...lines.map((l) => g.measureText(l).width)); };
+    if (/at the back/.test(r.name) || id === 'yellow2') continue; let px = Math.max(17, Math.min(27, k * 1.9)); const lines = [r.name]; const set = () => { g.font = `${px}px Reenie`; return Math.max(...lines.map((l) => g.measureText(l).width)); };
     if (set() > w - 6 && r.name.includes(' ')) { const i = r.name.lastIndexOf(' '); lines.splice(0, 1, r.name.slice(0, i), r.name.slice(i + 1)); } if (set() > w - 4) { px *= (w - 4) / set(); set(); }
     g.lineWidth = 5; g.lineJoin = 'round'; g.strokeStyle = '#d9cdae'; for (const how of ['strokeText', 'fillText']) lines.forEach((l, i) => g[how](l, a + w / 2, b + (r.stair ? k : h / 2) + (i - (lines.length - 1) / 2) * px * 0.85));
   }

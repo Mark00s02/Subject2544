@@ -4,9 +4,9 @@
 // shortcut: the host believes where players say they stand, fine among friends; needs a real server for strangers.
 import * as M from './map.js';
 import * as G from './game.js';
-import { MOST } from './crowd.js';
+import { MOST, stares } from './crowd.js';
 
-export const SEATS = 5, VERSION = 5;
+export const SEATS = 5, VERSION = 6;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
@@ -14,7 +14,7 @@ export const net = { role: null, code: '', seat: 0, players: [], playing: false,
 let conns = [], up = null, hooks = {}, lastSend = 0, heard = 0, ticked = 0;
 
 const loadPeer = () => (window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'node_modules/peerjs/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('Could not load the online part of the game.')); document.head.append(s); }));
-const explain = (e) => new Error({ 'peer-unavailable': 'No crew with that code. Check it with your friend, and that their game is still open.', network: 'Cannot reach the matchmaking server. Check your internet connection.', 'browser-incompatible': 'This browser cannot play online. Try Chrome, Edge or Firefox.' }[e?.type] || e?.message || 'The connection failed.');
+const explain = (e) => new Error({ 'peer-unavailable': 'Lobby not found. Check the code.', network: 'Cannot reach the matchmaking server. Check your internet connection.', 'browser-incompatible': 'This browser cannot play online. Try Chrome, Edge or Firefox.' }[e?.type] || e?.message || 'The connection failed.');
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), (v) => LETTERS[v % LETTERS.length]).join('');
 const open = (id) => new Promise((ok, no) => { const p = new window.Peer(id); p.on('open', () => ok(p)); p.on('error', (e) => { if (e.type === 'unavailable-id') { p.destroy(); open(ID(net.code = newCode())).then(ok, no); } else no(explain(e)); }); });
 const send = (c, d) => { if (c.open) c.send(d); }, tell = (d) => { for (const c of conns) send(c, d); };
@@ -31,18 +31,18 @@ if (typeof window !== 'undefined') setInterval(() => {
 
 // ---------- what travels ----------
 export const seats = () => (net.mode === 'job' ? SEATS : MOST);
-export const pack = (p) => [r2(p.x), r2(p.z), r2(p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0) | (p.work ? 16 : 0) | (p.loud ? 32 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives, r2(p.battery), p.fake ? M.FAKES.indexOf(p.fake) : -1];
+export const pack = (p) => [r2(p.x), r2(p.z), r2(p.face ?? p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0) | (p.work ? 16 : 0) | (p.loud ? 32 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives, r2(p.battery), p.fake ? M.FAKES.indexOf(p.fake) : -1];
 export function unpack(p, s) {
   if (!Array.isArray(s) || s.length !== 11 || !s.every(num)) return false;
   const [x, z, yaw, pitch, f, hide, cam, noise, , battery, fake] = s;
-  p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen ? -6 : 2, M.H - 1), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
-  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), work: !!(f & 16), loud: !!(f & 32), fake: p.beast === 'copycat' && M.FAKES[fake] || null, hide: !p.beast && M.HIDES[hide] || null, cam: int(cam, M.CAMS.length) ? cam : 0, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
+  p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen && !p.lost ? -6 : 2, M.H - 1), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
+  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), work: !!(f & 16), loud: !!(f & 32), fake: p.beast === 'copycat' && M.FAKES[fake] || null, hide: !p.beast && !p.lost && M.HIDES[hide] || null, cam: int(cam, M.CAMS.length) ? cam : 0, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
   return true;
 }
 // Slide everything that is moved by another computer towards where it was last heard of
 export function glide(g, dt) {
   const k = Math.min(1, dt * 14), go = (o) => { if (!o.net) return; const d = Math.atan2(Math.sin(o.net.yaw - o.yaw), Math.cos(o.net.yaw - o.yaw)); o.x += (o.net.x - o.x) * k; o.z += (o.net.z - o.z) * k; o.yaw += d * k; };
-  for (const p of g.crew) if (p !== g.you) go(p); if (!g.host) { for (const c of g.cats || [g.cat]) if (!(c.who >= 0)) go(c); go(g.doc); g.dummies.forEach(go); }
+  for (const p of g.crew) if (p !== g.you && !(p.lost && stares(g.you, p))) go(p); // a mannequin never moves in front of your eyes, not even the last bit that was still on its way if (!g.host) { for (const c of g.cats || [g.cat]) if (!(c.who >= 0)) go(c); go(g.doc); g.dummies.forEach(go); }
 }
 export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), cells: g.cells.map((o) => o.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out), x: g.rules?.world(g) });
 export function setWorld(g, w) {
@@ -88,16 +88,16 @@ function fromGuest(c, d) {
   }
   const g = hooks.game(), p = net.playing && g?.coop && c.seat !== undefined && G.who(g, c.seat); if (!p) return;
   if (d.t === 'ready') send(c, { t: 'ev', list: [], w: world(g) });
-  else if (d.t === 'me' && !p.down && !p.out && d.s?.[8] === p.lives) { const was = p.hide; if (unpack(p, d.s) && p.hide && !was) G.hid(g, p); }
+  else if (d.t === 'me' && !p.down && (!p.out || p.lost) && d.s?.[8] === p.lives) { const was = p.hide; if (unpack(p, d.s) && p.hide && !was) G.hid(g, p); }
   else if (d.t === 'do' && typeof d.k === 'string') { if (p.net) Object.assign(p, p.net); G.act(g, p.seat, d.k, d.i); }
 }
 export async function join(code, name, h) {
-  code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw new Error('A crew code is 5 letters or numbers.'); leave(); hooks = h; await loadPeer(); const peer = net.peer = await open(undefined);
+  code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 5) throw new Error('Lobby codes have 5 characters.'); leave(); hooks = h; await loadPeer(); const peer = net.peer = await open(undefined);
   await new Promise((ok, no) => {
     const c = up = peer.connect(ID(code), { reliable: true, serialization: 'json' }), fail = (e) => { if (up !== c) return; clearTimeout(slow); const inside = net.role; leave(); inside ? hooks.lost() : no(explain(e)); }, slow = setTimeout(() => fail(new Error('No answer. The connection may be blocked by a strict network or firewall.')), 15000);
-    peer.on('error', (e) => { if (!net.role) fail(e); }); c.on('error', fail); c.on('open', () => c.send({ t: 'join', v: VERSION, name })); c.on('close', () => fail(new Error('The crew was closed.')));
+    peer.on('error', (e) => { if (!net.role) fail(e); }); c.on('error', fail); c.on('open', () => c.send({ t: 'join', v: VERSION, name })); c.on('close', () => fail(new Error('The host closed the lobby.')));
     c.on('data', (d) => {
-      if (up !== c) return; heard = performance.now(); if (d?.t === 'no') return fail(new Error({ full: 'That crew is full.', playing: 'They are already inside. Join when they are out.' }[d.why] || 'Your friend has a different version of the game. Both of you need to reload the page.'));
+      if (up !== c) return; heard = performance.now(); if (d?.t === 'no') return fail(new Error({ full: 'Lobby full.', playing: 'Match in progress. Join after this round.' }[d.why] || 'Version mismatch. Reload the page on both computers.'));
       if (d?.t === 'lobby' && !net.role) { clearTimeout(slow); net.role = 'guest'; net.code = code; hooks.ready(peer); ok(); } try { fromHost(d); } catch (e) { console.warn('Ignored a bad message', e); }
     });
   });
