@@ -31,7 +31,7 @@ export const STORIES = {
   },
   // the big game: no story of its own to follow, only what the loading screen and the menu say
   town: {
-    beast: 'squirrel', blurb: 'Lockdown. Three hunters, one exit.', tips: ['Activate 5 breakers to open the exit on Mill Lane. M opens the map.', 'Up to 3 survivors can work on one breaker. It fills faster.', 'Every house has a back door.', 'Copycat disguises as furniture. Torchlight stuns Conker. Hush hunts by sound.', 'You have 3 lives. Lose them all and you turn into a mannequin.', 'Mannequins move when no survivor is watching.'], notes: {},
+    beast: 'squirrel', blurb: 'Lockdown. Three hunters, one exit.', tips: ['Activate 5 breakers to open the exit on Mill Lane. M opens the map.', 'Up to 3 survivors can work on one breaker. It fills faster.', 'Every house has a back door.', 'Copycat disguises as furniture. Torchlight turns Conker away. Hush hunts by sound.', 'You have 3 lives. Lose them all and you turn into a mannequin.', 'Mannequins move when no survivor is watching. One that walks while you watch belongs to the Doctor.', 'Hunters can only open a cabinet if they saw you get in.', 'When all 5 breakers are on, follow the green light. The exit stays open for 90 seconds.'], notes: {},
   },
   home: {
     beast: 'hush', whose: 'Matron\'s', blurb: 'The nurse that hears everything.', hint: 'It is blind, and it hears everything. Crouch with C and stay quiet. With friends, it hears your voices too.',

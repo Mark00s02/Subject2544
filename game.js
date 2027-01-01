@@ -3,13 +3,13 @@
 import * as M from './map.js';
 import * as L from './loot.js';
 
-export const REACH = 1.9, SHUTTER_TIME = 26, BAG = 3, BONUS = 50, DOWN_TIME = 16, LEAVE_TIME = 45, BATTERY = 210, DARK_TIME = 180; // seconds: a full battery, and how long you may work without the power
+export const REACH = 1.9, SHUTTER_TIME = 26, BAG = 3, BONUS = 50, DOWN_TIME = 16, LEAVE_TIME = 45, BATTERY = 210, DARK_TIME = 180, WIND = 13; // seconds: a full battery, how long you may work without the power, and how long a monster in Lockdown can run: twice as long as people
 export const JOBS = { power: 'Electrician', tapes: 'Archivist', watch: 'Lookout', list: 'Valuer', haul: 'Porter' };
 export const money = (n) => `£${n.toLocaleString('en-GB')}`;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - M.beside(a.x, a.z, b.x, b.z));
 const yawTo = (a, b) => Math.atan2(b.x - a.x, M.beside(a.x, a.z, b.x, b.z) - a.z);
 const pick = (g, list) => list[Math.floor(g.rand() * list.length)];
-const turnTo = (o, yaw, max) => { let d = (yaw - o.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; o.yaw += Math.max(-max, Math.min(max, d)); };
+export const turnTo = (o, yaw, max) => { let d = (yaw - o.yaw) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; o.yaw += Math.max(-max, Math.min(max, d)); };
 
 // The same seed gives the same game on every computer
 export const seeded = (s) => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -179,9 +179,9 @@ function walkYou(g, dt, input) {
   const other = y.beast || y.lost; y.crouch = !!input.crouch && !other; const [walk, fast] = other ? g.rules.pace(g, y) : [2.6, 4.75];
   let f = input.forward || 0, s = input.side || 0;
   const n = Math.hypot(f, s); if (n > 1) { f /= n; s /= n; }
-  const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired;
-  if (run && !other) { y.breath -= dt / 6.5; if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
-  else { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
+  const run = input.run && n > 0.1 && f > -0.1 && !y.crouch && !y.tired && fast > walk;
+  if (run && !y.lost) { y.breath -= dt / (y.beast ? WIND : 6.5); if (y.breath <= 0) { y.breath = 0; y.tired = true; g.events.push({ type: 'tired' }); } }
+  else if (!(y.beast && y.rest > 1.2)) { y.breath = Math.min(1, y.breath + dt / (n > 0.1 ? 8 : 5)); if (y.breath > 0.35) y.tired = false; }
   const v = (y.crouch ? 1.35 : run ? fast : walk) * (y.slow ? 0.35 : 1);
   const sin = Math.sin(y.yaw), cos = Math.cos(y.yaw), ox = y.x, oz = y.z;
   y.x += (-sin * f + cos * s) * v * dt; y.z += (-cos * f - sin * s) * v * dt;
@@ -252,7 +252,7 @@ function din(g, p) { if (g.cat.mode !== 'pen' && apart(g.cat, p) < 9) hear(g, p.
 // How far a sound travels between two people: the other floor is only a ceiling away
 const apart = (a, b) => (M.level(a.z) === M.level(b.z) ? dist(a, b) : Math.hypot(a.x - b.x, M.over(b.z, a.z) - a.z) + 7);
 
-function follow(c, dt, speed, tx, tz) {
+export function follow(c, dt, speed, tx, tz) {
   c.repath -= dt;
   if (!c.path || c.repath <= 0) { const way = M.path(c.x, c.z, tx, tz); if (!way) { c.path = null; return true; } c.path = way; c.repath = 0.35; }
   let gx = tx, gz = tz;
@@ -269,7 +269,12 @@ function follow(c, dt, speed, tx, tz) {
   return !c.path.length && Math.hypot(tx - c.x, tz - c.z) < 1;
 }
 
-export function moveBeast(g, c, dt) { acting = c.beast; g.cat = c; moveCat(g, dt); acting = null; }
+export function moveBeast(g, c, dt) {
+  acting = c.beast; g.cat = c; moveCat(g, dt); acting = null;
+  c.wind = Math.max(0, Math.min(1, (c.wind ?? 1) + (c.speed > 3.4 ? -dt / WIND : dt / 8))); if (!c.wind) c.tired = true; else if (c.wind > 0.35) c.tired = false;
+}
+// How fast the computer's monster chases. In Lockdown Copycat is heavy, and all of them get tired
+const quick = (g, v) => (!g.rules ? v : g.cat.tired ? 2.5 : is('copycat') ? Math.min(v, 3.8) : v);
 function moveCat(g, dt) {
   const c = g.cat, up = active(g).sort((a, b) => dist(c, a) - dist(c, b)); if (!up.length) return;
   c.t += dt; c.speed = 0; c.grace = Math.max(0, (c.grace || 0) - dt);
@@ -294,12 +299,12 @@ function moveCat(g, dt) {
   if (c.mode === 'chase') {
     c.blind = line(y) && !y.hide ? 0 : c.blind + dt;
     if (y.hide && c.knows) {
-      if (follow(c, dt, 4.3, y.hide.outX, y.hide.outZ) || Math.hypot(c.x - y.hide.outX, c.z - y.hide.outZ) < 0.8) kill(g, 'cabinet', y);
+      if (follow(c, dt, quick(g, 4.3), y.hide.outX, y.hide.outZ) || Math.hypot(c.x - y.hide.outX, c.z - y.hide.outZ) < 0.8) kill(g, 'cabinet', y);
       return;
     }
     if (c.blind < (g.opening ? 1e9 : 1.2) && !y.hide) c.seen = { x: y.x, z: y.z };
     if (dist(c, y) < 1.5 && !y.hide && line(y)) { kill(g, 'caught', y); return; }
-    const there = follow(c, dt, is('squirrel') ? 5.2 : g.opening ? 3.8 : 4.3, c.seen.x, c.seen.z);
+    const there = follow(c, dt, quick(g, is('squirrel') ? 5.2 : g.opening ? 3.8 : 4.3), c.seen.x, c.seen.z);
     if (y.hide || !g.opening) if ((there && c.blind > 0.5) || c.blind > 5 || c.t > 32) { c.mode = 'search'; c.t = 0; c.path = null; g.events.push({ type: 'lost' }); }
     return;
   }
@@ -328,7 +333,7 @@ function shy(g, dt, up) {
   if (c.mode === 'flee') { if (follow(c, dt, 5.8, c.goal.x, c.goal.z) || c.t > 8) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null, grace: 4 }); return true; }
   c.lit = by ? 0.2 : Math.max(0, c.lit - dt); c.burn = by ? c.burn + dt * glow(by) : Math.max(0, c.burn - dt * 0.6); if (!c.lit) { if (c.mode === 'cower') { const { knows } = c; startChase(g, up.find((p) => p.seat === c.prey) || up[0]); c.knows = knows; } return false; }
   if (c.mode !== 'cower') { drop(g); Object.assign(c, { mode: 'cower', t: 0, path: null }); g.events.push({ type: 'cower' }); }
-  if (by) { c.prey = by.seat; c.blind = 0; turnTo(c, yawTo(c, by), 5 * dt); }
+  if (by) { c.prey = by.seat; c.blind = 0; turnTo(c, g.rules ? yawTo(by, c) : yawTo(c, by), 5 * dt); } // in Lockdown it turns its back on the light
   if (c.burn > c.nerve) { const y = by || up[0]; c.goal = [M.FAR, M.CALL, M.PEN, M.NEST].sort((a, b) => dist(b, y) - dist(a, y))[0]; Object.assign(c, { mode: 'flee', t: 0, path: null, burn: 0, lit: 0, knows: false, nerve: Math.min(3.2, c.nerve + 0.3) }); g.events.push({ type: 'flee' }); }
   return true;
 }
@@ -350,10 +355,10 @@ export const loudness = (p) => Math.max(p.noise * 2.5, p.loud ? 12 : 0); // crou
 function listen(g, dt, up) {
   const c = g.cat, can = up.filter((p) => !p.safe && !c.grace), touch = can.find((p) => !p.hide && dist(c, p) < 1.25 && M.sees(c.x, c.z, p.x, p.z)); if (touch) { kill(g, 'caught', touch); return; }
   const motor = g.opening && g.shutter < 1 ? 0.45 : 1, y = can.filter((p) => apart(c, p) < loudness(p) * motor).sort((a, b) => apart(c, a) - apart(c, b))[0];
-  if (y) { c.prey = y.seat; c.blind = 0; c.seen = { x: y.x, z: y.z }; if (c.mode !== 'chase' && apart(c, y) < 7) startChase(g, y); else if (c.mode === 'roam') hear(g, y.x, y.z); else if (c.mode === 'search') c.t = 0; } else c.blind += dt;
+  if (y) { c.prey = y.seat; c.blind = 0; c.seen = { x: y.x, z: y.z }; if (c.mode !== 'chase' && apart(c, y) < 7) startChase(g, y); else if (c.mode === 'roam') hear(g, y.x, y.z); else if (c.mode === 'search') c.t = 0; } else { c.blind += dt; const other = c.mode === 'roam' && g.cats?.find((q) => q !== c && q.speed > 3.4 && apart(c, q) < 25); if (other) hear(g, other.x, other.z); } // running is running: it cannot tell another hunter from a survivor
   if (c.mode === 'chase') {
-    const p = who(g, c.prey); if (p?.hide && c.knows) { if (follow(c, dt, 4.4, p.hide.outX, p.hide.outZ) || Math.hypot(c.x - p.hide.outX, c.z - p.hide.outZ) < 0.8) kill(g, 'cabinet', p); return; }
-    const there = follow(c, dt, 4.4, c.seen.x, c.seen.z); if ((there && c.blind > 0.6) || c.blind > 6) { Object.assign(c, { mode: 'search', t: 0, path: null, knows: false }); g.events.push({ type: 'lost' }); }
+    const p = who(g, c.prey); if (p?.hide && c.knows) { if (follow(c, dt, quick(g, 4.4), p.hide.outX, p.hide.outZ) || Math.hypot(c.x - p.hide.outX, c.z - p.hide.outZ) < 0.8) kill(g, 'cabinet', p); return; }
+    const there = follow(c, dt, quick(g, 4.4), c.seen.x, c.seen.z); if ((there && c.blind > 0.6) || c.blind > 6) { Object.assign(c, { mode: 'search', t: 0, path: null, knows: false }); g.events.push({ type: 'lost' }); }
   } else if (c.mode === 'search') {
     if (follow(c, dt, 2.7, c.seen.x, c.seen.z)) { c.seen = around(g, g.opening ? M.EXIT : c.seen, g.opening ? 7 : 4); c.path = null; }
     if (c.t > 10 && !g.opening) Object.assign(c, { mode: 'roam', t: 0, path: null, goal: null });
@@ -361,7 +366,7 @@ function listen(g, dt, up) {
   else if (!c.goal || follow(c, dt, 1.7, c.goal.x, c.goal.z)) { if (c.goal) c.wait = 2.5; c.goal = around(g, pick(g, up), 14); c.path = null; }
 }
 
-function around(g, o, r) {
+export function around(g, o, r) {
   for (let i = 0; i < 40; i++) {
     const x = o.x + (g.rand() * 2 - 1) * r, z = o.z + (g.rand() * 2 - 1) * r;
     if (x > 0 && z > 0 && x < M.W && z < M.H && M.walkable(x, z)) return { x, z };
@@ -385,7 +390,7 @@ function kill(g, how, p) {
   const doc = how === 'doctor'; if (doc) Object.assign(g.doc, { on: false, path: null }), g.dark = DARK_TIME - 60; else drop(g);
   g.deaths++; spill(g, p); g.events.push({ type: 'dead', how, who: p.seat, beast: g.cat.beast });
   if (!g.coop) { g.over = 'dead'; return; }
-  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false }); if (g.rules) { g.rules.fallen(g, p); return; }
+  Object.assign(p, { down: DOWN_TIME, cams: false }); if (doc) return; Object.assign(g.cat, { mode: 'roam', t: 0, path: null, goal: null, grace: 5, knows: false }); if (g.rules) { Object.assign(g.cat, { wind: 0, tired: true }); g.rules.fallen(g, p); return; }
   if (g.opening) { g.cat.mode = 'search'; g.cat.seen = { x: g.cat.x, z: g.cat.z }; if (!active(g).length && !g.leave) { g.opening = false; g.shutter = 0; M.world.exitOpen = false; g.cat.mode = 'roam'; job(g, 'tapes').done = false; g.events.push({ type: 'shut' }); } }
 }
 

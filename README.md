@@ -61,19 +61,24 @@ the Yellow Rooms.
 - **Survival:** Copycat, Conker and Hush are AI hunters, two or three at once.
 - **Versus:** two or three random players are the hunters. With two players, one is.
 
-Activate 5 of the 9 breakers (hold E, up to three survivors per breaker) to open the exit at the north end of Mill Lane for 90
-seconds. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity only.
+Activate 5 of the 9 breakers (hold E, up to three survivors per breaker) to open the exit at the north end of Mill Lane. It
+takes 26 seconds to open and stays open for 90: follow the green light and run through it. Hunters are released after 20 seconds. A round lasts 15 minutes at most. Voice chat is proximity, and holding B broadcasts to everyone.
 
-**Mannequins:** survivors have 3 lives. Out of lives, you turn into a mannequin. You can walk around, but only while no
+**Mannequins:** survivors have 3 lives and respawn at a random spot, at least 30 metres from every hunter where possible. Out of lives, you turn into a mannequin. You can walk around, but only while no
 survivor has you in view. Hunters looking at you does not stop you. Mannequins cannot escape, talk or use anything.
 
 | Hunter | |
 |---|---|
-| Copycat | E: disguise as furniture |
-| Conker | fastest hunter. Torchlight stuns him for 3 seconds |
-| Hush | near blind. Noise reveals survivors through walls |
+| Copycat | heavy and slow. E: disguise as furniture |
+| Conker | fastest hunter. Torchlight stuns him for 3 seconds and turns him away |
+| Hush | near blind. Noise shows through walls, but it does not tell survivors from other hunters |
+| The Doctor | Versus only. E: place a walking mannequin, 3 at most. Q: look through them, A and D switch, E possesses one. Stepping out or catching uses it up |
 
-Hunters see in the dark, grab with a click, search cabinets with E, and have a 4 second cooldown after a catch. The host's
+Every hunter has a 25% chance to be the Doctor in a game with 2 hunters, 15% with 3. There is never more than one. His mannequins walk
+even while you watch them; players who became mannequins cannot.
+
+Hunters see in the dark, and grab with a click. E opens a cabinet, but only one they saw a survivor enter. They can sprint for 13 seconds, twice as long as survivors. A catch
+empties their stamina and starts a 4 second cooldown. The host's
 computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s upload.
 
 | Key | |
@@ -86,6 +91,7 @@ computer runs the game: for full lobbies use a fast one with at least 5 Mbit/s u
 | M | floor plan |
 | Tab | jobs and quota |
 | V | microphone on, mute |
+| B | hold to broadcast: every player hears you, wherever they are, hunters too. Also works while muted |
 | Esc | pause, settings, back to the main menu |
 
 Cutscenes tell the story at the start, along the way and at the end. Space skips them. There are two endings: one if it

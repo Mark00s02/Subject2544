@@ -4,9 +4,9 @@
 // shortcut: the host believes where players say they stand, fine among friends; needs a real server for strangers.
 import * as M from './map.js';
 import * as G from './game.js';
-import { MOST, stares } from './crowd.js';
+import { MOST, DOLLS, stares } from './crowd.js';
 
-export const SEATS = 5, VERSION = 6;
+export const SEATS = 5, VERSION = 7;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', ID = (c) => 'subject-2544-crew-' + c, num = Number.isFinite, int = (v, n) => Number.isInteger(v) && v >= 0 && v < n, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const cleanName = (s) => String(s ?? '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14) || 'Player';
 // players: [{ seat, name, id }], the host is seat 0
@@ -31,18 +31,19 @@ if (typeof window !== 'undefined') setInterval(() => {
 
 // ---------- what travels ----------
 export const seats = () => (net.mode === 'job' ? SEATS : MOST);
-export const pack = (p) => [r2(p.x), r2(p.z), r2(p.face ?? p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0) | (p.work ? 16 : 0) | (p.loud ? 32 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives, r2(p.battery), p.fake ? M.FAKES.indexOf(p.fake) : -1];
+export const pack = (p) => [r2(p.x), r2(p.z), r2(p.face ?? p.yaw), r2(p.pitch), (p.crouch ? 1 : 0) | (p.torch ? 2 : 0) | (p.cams ? 4 : 0) | (p.film ? 8 : 0) | (p.work ? 16 : 0) | (p.loud ? 32 : 0) | (p.radio ? 64 : 0), p.hide ? M.HIDES.indexOf(p.hide) : -1, p.cam, p.noise, p.lives, r2(p.battery), p.beast === 'wren' ? p.inside : p.fake ? M.FAKES.indexOf(p.fake) : -1]; // the last: what Copycat looks like, or which mannequin the Doctor is in
 export function unpack(p, s) {
   if (!Array.isArray(s) || s.length !== 11 || !s.every(num)) return false;
   const [x, z, yaw, pitch, f, hide, cam, noise, , battery, fake] = s;
   p.net = { x: clamp(x, 1, M.W - 1), z: clamp(z, M.world.exitOpen && !p.lost ? -6 : 2, M.H - 1), yaw }; if (Math.hypot(p.net.x - p.x, p.net.z - p.z) > 3) Object.assign(p, p.net);
-  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), work: !!(f & 16), loud: !!(f & 32), fake: p.beast === 'copycat' && M.FAKES[fake] || null, hide: !p.beast && !p.lost && M.HIDES[hide] || null, cam: int(cam, M.CAMS.length) ? cam : 0, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
+  Object.assign(p, { pitch: clamp(pitch, -1.5, 1.5), crouch: !!(f & 1), torch: !!(f & 2), cams: !!(f & 4), film: !!(f & 8), work: !!(f & 16), loud: !!(f & 32), radio: !!(f & 64), fake: p.beast === 'copycat' && M.FAKES[fake] || null, hide: !p.beast && !p.lost && M.HIDES[hide] || null, cam: int(cam, p.beast ? DOLLS : M.CAMS.length) ? cam : 0, inside: p.beast === 'wren' && int(fake, DOLLS) ? fake : -1, noise: clamp(noise, 0, 10), battery: clamp(battery, 0, 1) });
   return true;
 }
 // Slide everything that is moved by another computer towards where it was last heard of
 export function glide(g, dt) {
   const k = Math.min(1, dt * 14), go = (o) => { if (!o.net) return; const d = Math.atan2(Math.sin(o.net.yaw - o.yaw), Math.cos(o.net.yaw - o.yaw)); o.x += (o.net.x - o.x) * k; o.z += (o.net.z - o.z) * k; o.yaw += d * k; };
-  for (const p of g.crew) if (p !== g.you && !(p.lost && stares(g.you, p))) go(p); // a mannequin never moves in front of your eyes, not even the last bit that was still on its way if (!g.host) { for (const c of g.cats || [g.cat]) if (!(c.who >= 0)) go(c); go(g.doc); g.dummies.forEach(go); }
+  for (const p of g.crew) if (p !== g.you && !(p.lost && stares(g.you, p))) go(p); // a mannequin never moves in front of your eyes, not even the last bit that was still on its way
+  if (!g.host) { g.dolls?.forEach(go); for (const c of g.cats || [g.cat]) if (!(c.who >= 0)) go(c); go(g.doc); g.dummies.forEach(go); }
 }
 export const world = (g) => ({ seats: g.crew.map((p) => p.seat), power: g.power, opening: g.opening, shutter: g.shutter, over: g.over, deaths: g.deaths, tapes: g.tapes.map((t) => t.got), cells: g.cells.map((o) => o.got), loot: g.loot.map((l) => [l.at, r2(l.x), r2(l.z), l.y]), jobs: g.jobs.map((j) => [j.who, j.n, j.done, j.rooms]), out: g.crew.map((p) => p.out), x: g.rules?.world(g) });
 export function setWorld(g, w) {
@@ -59,6 +60,7 @@ function snapshot(g, d) {
     const [x, z, yaw, mode, speed, step, gaze, fake, t, prey, whose] = d.c[i], was = c.fake; c.who = whose; if (whose >= 0) return; // that one is a player
     Object.assign(c, { mode: String(mode), speed: +speed, step: +step, gaze: +gaze, t: +t, prey, fake: M.FAKES[fake] || null }); place(c, x, z, yaw); if (was !== c.fake) Object.assign(c, c.net); // turning into a chair is never a slide
   });
+  d.m?.forEach(([on, x, z, yaw], i) => { const o = g.dolls?.[i]; if (!o) return; const was = o.on; o.on = !!on; place(o, x, z, yaw); if (!was && o.on) Object.assign(o, o.net); });
   if (d.b) g.boxes.forEach((b, i) => { b.done = +d.b[i] || 0; });
   if (d.o) { const [x, z, yaw, on, speed, step] = d.o; Object.assign(g.doc, { on: !!on, speed: +speed, step: +step }); place(g.doc, x, z, yaw); }
   d.d?.forEach(([x, z, yaw, moving], i) => { const o = g.dummies[i]; if (o) { place(o, x, z, yaw); o.moving = !!moving; } });
@@ -126,6 +128,6 @@ export function sync(g, now) {
 // Thirty people, and the host's browser sends everything to everybody: each gets who is near them ten times a second, and the rest once a second
 let round = 0;
 function toCrowd(g, crew) {
-  const rest = { t: 's', c: g.cats.map(c4), b: g.boxes.map((b) => r2(b.done)), k: g.shutter, l: r2(g.leave), n: r2(g.time) }; round++;
-  for (const c of conns) { const me = G.who(g, c.seat); if (!me) continue; const idle = me.down || me.out, all = (round + c.seat) % (idle ? 3 : 10) === 0; send(c, { ...rest, p: all ? crew : crew.filter((_, i) => Math.hypot(g.crew[i].x - me.x, g.crew[i].z - me.z) < 30) }); }
+  const rest = { t: 's', c: g.cats.map(c4), ...(g.cats.some((c) => c.beast === 'wren') && { m: g.dolls.map((d) => [d.on ? 1 : 0, r2(d.x), r2(d.z), r2(d.yaw)]) }), b: g.boxes.map((b) => r2(b.done)), k: g.shutter, l: r2(g.leave), n: r2(g.time) }; round++;
+  for (const c of conns) { const me = G.who(g, c.seat); if (!me) continue; const at = me.cams && g.dolls[me.cam] || me, idle = me.down || me.out, all = (round + c.seat) % (idle ? 3 : 10) === 0; send(c, { ...rest, p: all ? crew : crew.filter((_, i) => g.crew[i].radio || g.crew[i].aired || Math.hypot(g.crew[i].x - at.x, g.crew[i].z - at.z) < 30) }); }
 }
